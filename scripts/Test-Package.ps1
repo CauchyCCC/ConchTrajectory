@@ -21,7 +21,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 if (@(Get-ChildItem -LiteralPath $src -File -Recurse -Force | Where-Object { $_.Extension -in '.dll','.exe','.bundle','.zip','.pdb','.assets','.tsv' }).Count) {
     throw 'Unexpected binary or game fixture in source package'
 }
-if (@(Get-ChildItem -LiteralPath $archive -File -Recurse -Force).Count -ne 2) { throw 'Unexpected release payload' }
+if (@(Get-ChildItem -LiteralPath $archive -File -Recurse -Force).Count -ne 3) { throw 'Unexpected release payload' }
+$licenseHash = (Get-FileHash -LiteralPath "$Project\LICENSE").Hash
+foreach ($folder in $src, $archive) {
+    if ((Get-FileHash -LiteralPath "$folder\LICENSE").Hash -ne $licenseHash) {
+        throw "License mismatch in $folder"
+    }
+}
 $plugin = 'BepInEx\plugins\ConchTrajectory\ConchTrajectory.dll'
 $digest = (Get-FileHash -LiteralPath "$archive\$plugin").Hash
 New-Item -ItemType Directory -Path "$src\.tools\pack" -Force | Out-Null

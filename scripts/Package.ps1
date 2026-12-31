@@ -44,12 +44,13 @@ function Write-LocalArchive([string] $Destination, [System.Collections.IDictiona
 }
 # Deliberate allow-list. Neither game files nor test data can enter the plugin zip.
 $package = [ordered]@{
+    'LICENSE' = Join-Path $Project 'LICENSE'
     'BepInEx/plugins/ConchTrajectory/ConchTrajectory.dll' = $binary
     'ConchTrajectory-README.txt' = "$Project\docs\Install.txt"
 }
 Write-LocalArchive $zip $package
 $source = [ordered]@{}
-foreach ($name in '.gitignore','.gitattributes','README.zh.md','docs/preview.png','Directory.Build.props','GameReferences.props','NuGet.Config','README.md','ConchTrajectory.slnx') {
+foreach ($name in '.gitignore','.gitattributes','LICENSE','README.zh.md','docs/preview.png','Directory.Build.props','GameReferences.props','NuGet.Config','README.md','ConchTrajectory.slnx') {
     $source[$name] = Join-Path $Project $name
 }
 foreach ($folderName in 'src','scripts','tests','analysis','docs') {

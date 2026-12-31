@@ -73,4 +73,8 @@ In a controlled Unity test using native projectiles and terrain samples from fou
 
 [Prediction details (中文)](docs/Mechanics.md) · [Test methods (中文)](docs/Testing.md) · [Silksong modding templates](https://github.com/silksong-modding/Silksong.Modding.Templates)
 
+## License
+
+ConchTrajectory is released under the [MIT License](LICENSE).
+
 An unofficial fan project. The game, its assets and the loader are distributed separately.

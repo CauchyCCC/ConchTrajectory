@@ -73,4 +73,8 @@ Setup 将指定版本的 .NET 10 SDK 和加载器下载到项目内并校验哈�
 
 [预测原理](docs/Mechanics.md) · [测试方法与限制](docs/Testing.md) · [丝之歌模组开发模板](https://github.com/silksong-modding/Silksong.Modding.Templates)
 
+## 开源许可证
+
+ConchTrajectory 采用 [MIT 许可证](LICENSE) 开源。
+
 本项目由玩家独立制作。游戏、游戏资源及加载器均需另行获取。
