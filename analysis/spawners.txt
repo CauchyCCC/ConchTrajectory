@@ -1,0 +1,10 @@
+arborium_06.bundle | Coral Conch Shooter -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT
+coral_03.bundle | Coral Conch Shooter -> Conch Projectile
+coral_11.bundle | Coral Conch Shooter -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT | Driller A -> Conch Projectile | Driller A -> Conch Projectile [EXTEND BOUNCES] | Driller B -> Conch Projectile | Driller B -> Conch Projectile [EXTEND BOUNCES]
+coral_12.bundle | Coral Conch Shooter -> Conch Projectile
+coral_23.bundle | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT
+coral_24.bundle | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT
+coral_27.bundle | Coral Conch Driller Giant Solo -> Conch Projectile | Coral Conch Driller Giant Solo -> Conch Projectile Heavy [EXTEND BOUNCES SLIGHTLY] | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT
+coral_32.bundle | Coral Conch Shooter -> Conch Projectile
+coral_41.bundle | Coral Conch Shooter -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT
+memory_coral_tower.bundle | Coral Conch Shooter Heavy -> Conch Projectile | Coral Conch Shooter Heavy -> Conch Projectile Heavy | Coral Conch Shooter Heavy -> Conch Projectile Heavy BT | Coral Flyer Throw -> Coral Flyer Throw Projectile

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/ConchTrajectory.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="tests/Core/ConchTrajectory.Tests.csproj" />
+    <Project Path="tests/Unity/ConchTrajectory.Lab.csproj" />
+  </Folder>
+</Solution>

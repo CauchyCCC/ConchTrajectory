@@ -1,0 +1,22 @@
+<Project>
+  <!-- Compile against the installed Mono profile. None of these DLLs are copied. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameAssembly Include="mscorlib;netstandard;System;System.Core;UnityEngine;UnityEngine.CoreModule;UnityEngine.Physics2DModule;UnityEngine.InputLegacyModule;Unity.InputSystem;Assembly-CSharp;PlayMaker"/>
+    <Reference Include="@(GameAssembly)">
+      <HintPath>$(ManagedDir)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx" HintPath="$(BepCore)\BepInEx.dll" Private="false"/>
+    <Reference Include="0Harmony" HintPath="$(BepCore)\0Harmony.dll" Private="false"/>
+  </ItemGroup>
+  <Target Name="CheckLocalDependencies" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="Game not found. Set -p:GameDir=..."/>
+    <Error Condition="!Exists('$(BepCore)\BepInEx.dll')" Text="Run scripts/Setup.ps1 or set -p:PackRoot=..."/>
+  </Target>
+</Project>

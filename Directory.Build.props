@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <RootDir>$(MSBuildThisFileDirectory)</RootDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong</GameDir>
+    <ManagedDir>$(GameDir)\Hollow Knight Silksong_Data\Managed</ManagedDir>
+    <PackRoot Condition="'$(PackRoot)' == ''">$(RootDir).tools\pack\BepInExPack</PackRoot>
+    <BepCore>$(PackRoot)\BepInEx\core</BepCore>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(RootDir)=/_/ConchTrajectory/</PathMap>
+    <NuGetAudit>false</NuGetAudit>
+    <DebugType>portable</DebugType>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+</Project>

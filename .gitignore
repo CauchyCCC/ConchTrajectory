@@ -1,0 +1,17 @@
+.tools/
+.cache/
+.vs/
+.vscode/
+artifacts/
+**/bin/
+**/obj/
+*.user
+*.log
+*.dmp
+*.dll
+*.exe
+*.zip
+*.bundle
+*.assets
+*.pdb
+analysis/private/

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\GameReferences.props"/>
+  <PropertyGroup>
+    <AssemblyName>ConchTrajectory</AssemblyName>
+    <RootNamespace>ConchTrajectory</RootNamespace>
+    <Description>Visual-only conch projectile trajectory overlay for Hollow Knight Silksong.</Description>
+  </PropertyGroup>
+</Project>

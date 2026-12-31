@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\GameReferences.props"/>
+  <ItemGroup>
+    <Reference Include="TeamCherry.Localization" HintPath="$(ManagedDir)\TeamCherry.Localization.dll" Private="false"/>
+    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(ManagedDir)\UnityEngine.AssetBundleModule.dll" Private="false"/>
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(ManagedDir)\UnityEngine.ImageConversionModule.dll" Private="false"/>
+    <Reference Include="Unity.Addressables" HintPath="$(ManagedDir)\Unity.Addressables.dll" Private="false"/>
+    <Reference Include="Unity.ResourceManager" HintPath="$(ManagedDir)\Unity.ResourceManager.dll" Private="false"/>
+    <ProjectReference Include="..\..\src\ConchTrajectory.csproj" Private="false"/>
+  </ItemGroup>
+</Project>
