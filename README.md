@@ -6,6 +6,8 @@ See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line 
 
 **[Download v1.0.0 for Windows](https://github.com/CauchyCCC/ConchTrajectory/releases/download/v1.0.0/ConchTrajectory-1.0.0.zip)** · [Release notes](https://github.com/CauchyCCC/ConchTrajectory/releases/tag/v1.0.0) · [BepInEx loader](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
 
+[Watch the gameplay demo on Bilibili (Chinese captions)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
+
 ![Two mint dashed paths with dots at the predicted bounces](docs/preview.png)
 
 *Overlay rendered in Unity on a plain background. Only active shells have paths.*
