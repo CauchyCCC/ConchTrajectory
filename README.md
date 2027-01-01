@@ -8,9 +8,7 @@ See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line 
 
 [Watch the gameplay demo on Bilibili (Chinese captions)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
-![Two mint dashed paths with dots at the predicted bounces](docs/preview.png)
-
-*Overlay rendered in Unity on a plain background. Only active shells have paths.*
+[![Watch ConchTrajectory on Bilibili — two predicted shell paths cross above Hornet](docs/cover.jpg)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
 ## Install
 

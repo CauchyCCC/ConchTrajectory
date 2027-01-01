@@ -8,9 +8,7 @@
 
 [在 B 站观看实机演示（中文字幕）](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
-![两条螺壳轨迹，薄荷色虚线表示飞行方向，圆点标出反弹位置](docs/preview.png)
-
-*上图为 Unity 在纯色背景上渲染的轨迹图层。游戏中只有飞行中的螺壳会显示轨迹。*
+[![点击在 B 站观看弹道预测实机演示，两条螺壳轨迹在大黄蜂头顶交叉](docs/cover.jpg)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
 ## 安装
 
