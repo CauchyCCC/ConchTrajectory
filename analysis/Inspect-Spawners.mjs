@@ -1,4 +1,4 @@
-// Local, read-only metadata inspection for the Windows 1.0.30000 bundles.
+// Local, read-only metadata inspection for Windows 1.0.30000 and 1.1.33502 bundles.
 // Reads object ids, owner names and references only. No asset payloads are exported.
 import fs from 'node:fs';
 import path from 'node:path';

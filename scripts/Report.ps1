@@ -2,6 +2,7 @@
 param(
     [string] $GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong',
     [switch] $Installed,
+    [string] $GameVersion,
     [int[]] $Seeds = @(143620,402197,236780,918247,671212,712995)
 )
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,7 @@ if ($Installed) {
     if ((Get-FileHash -LiteralPath $binary).Hash -ne $hash) { throw 'Installed plugin differs from build' }
 }
 $regular = $null
+$menu = $null
 $surveys = @{}
 foreach ($dir in (Get-ChildItem -LiteralPath "$artifacts\tests" -Directory | Sort-Object -Property Name -Descending)) {
     $path = $dir.FullName
@@ -22,7 +24,11 @@ foreach ($dir in (Get-ChildItem -LiteralPath "$artifacts\tests" -Directory | Sor
     $origin = Get-Content -LiteralPath "$path\plugin.txt" -Raw
     if (!$origin.Contains($hash) -or !$origin.Contains($binary)) { continue }
     $lines = Get-Content -LiteralPath "$path\lab.txt"
-    if (!$lines -or $lines[-1] -notmatch '^PASS ') { throw "Incomplete run at $path" }
+    if (!$lines -or $lines[0] -notmatch '^START (\S+) (\S+)') { throw "Unrecognized run at $path" }
+    if (!$GameVersion) { $GameVersion = $Matches[1] }
+    if ($Matches[1] -ne $GameVersion) { continue }
+    $unityVersion = $Matches[2]
+    if ($lines[-1] -notmatch '^PASS ') { throw "Incomplete run at $path" }
     if (Select-String -LiteralPath "$path\LogOutput.log" -Pattern '\[(Warning|Error|Fatal)\s*:ConchTrajectory\]' -Quiet) {
         throw "Plugin issue at $path"
     }
@@ -35,15 +41,19 @@ foreach ($dir in (Get-ChildItem -LiteralPath "$artifacts\tests" -Directory | Sor
                 Contacts = [int]$Matches[4]; Initial = [int]$Matches[5]; Live = [int]$Matches[6]; Excess = [int]$Matches[7]
             }
         }
+    } elseif (!$menu -and $lines[-1] -match '^PASS menu and controls') {
+        $menu = $dir.Name
     } elseif (!$regular -and $lines[-1] -match '^PASS inspected') {
         $regular = $dir.Name
         $standard = $lines
     }
-    if ($regular -and @($Seeds | Where-Object { !$surveys.ContainsKey($_) }).Count -eq 0) { break }
+    if ($regular -and $menu -and @($Seeds | Where-Object { !$surveys.ContainsKey($_) }).Count -eq 0) { break }
 }
-if (!$regular) { throw 'No completed standard run for this exact binary and path.' }
+if (!$regular) { throw "No completed standard run for this binary, path and game version $GameVersion." }
 $out = [Collections.Generic.List[string]]::new()
 $out.Add("# ConchTrajectory $version 运行记录")
+$out.Add('')
+$out.Add("游戏版本 $GameVersion · Unity $unityVersion")
 $out.Add('')
 $out.Add("本次使用的 DLL 位于 $binary")
 $out.Add('')
@@ -51,12 +61,17 @@ $out.Add("SHA-256 为 **$hash**。")
 $out.Add('')
 $out.Add("完整回归见 [运行报告](tests/$regular/lab.txt) 和 [加载日志](tests/$regular/LogOutput.log)。下列测试在标题场景内使用真实弹体与局部地形，不载入存档。")
 $out.Add('')
+if ($menu) {
+    $out.Add("[菜单与虚拟输入测试](tests/$menu/lab.txt) · [暂停入口](tests/$menu/entry.jpg) · [外观](tests/$menu/appearance.jpg) · [自定义颜色](tests/$menu/rgb.jpg) · [快捷键](tests/$menu/keys.jpg)")
+    $out.Add('')
+}
 if ($Installed -and (Test-Path -LiteralPath "$artifacts\startup" -PathType Container)) {
     foreach ($folder in (Get-ChildItem -LiteralPath "$artifacts\startup" -Directory | Sort-Object Name -Descending)) {
         $boot = Join-Path $folder.FullName 'LogOutput.log'
         if (!(Test-Path -LiteralPath $boot)) { continue }
         $log = Get-Content -LiteralPath $boot -Raw
-        if ($log.Contains("Loading [ConchTrajectory $version]") -and $log.Contains('ConchTrajectory] Ready') -and !$log.Contains('ConchTrajectory Lab')) {
+        if ($log.Contains("Loading [ConchTrajectory $version]") -and $log.Contains('ConchTrajectory] Ready') -and
+            $log.Contains("game $GameVersion.") -and !$log.Contains('ConchTrajectory Lab')) {
             $out.Add("另见同版本的[游戏默认配置启动记录](startup/$($folder.Name)/LogOutput.log)。这一轮单独检查正式插件能否加载，未启用测试插件。")
             $out.Add('')
             break

@@ -8,6 +8,7 @@ internal sealed class Options
 {
     internal readonly ConfigEntry<bool> Enabled, LogEvents;
     internal readonly ConfigEntry<Key> ToggleKey, ReloadKey;
+    internal readonly ConfigEntry<PadBinding> TogglePad, ReloadPad;
     internal readonly ConfigEntry<string> Color;
     internal readonly ConfigEntry<float> Opacity, Width, Dash, Gap, DotRadius, Refresh, Range;
     internal readonly ConfigEntry<int> MaxTurns;
@@ -17,6 +18,8 @@ internal sealed class Options
         Enabled = config.Bind("General", "Enabled", true, "Show predicted paths. 显示轨迹。");
         ToggleKey = config.Bind("General", "ToggleKey", Key.F8, "Toggle and save. 快捷开关。");
         ReloadKey = config.Bind("General", "ReloadKey", Key.F9, "Reload this configuration. 重新读取配置。");
+        TogglePad = config.Bind("General", "TogglePad", PadBinding.L3, "Tap to toggle. None disables. 手柄开关，None 禁用。");
+        ReloadPad = config.Bind("General", "ReloadPad", PadBinding.HoldL3, "Hold for 0.65 s to reload. 手柄重载，长按 0.65 秒。");
         Color = config.Bind("Appearance", "Color", "#85FFE1", "RGB color, #RRGGBB. 轨迹颜色。");
         Opacity = Number("Appearance", "Opacity", .68f, 0, 1, "Line opacity. 轨迹不透明度。");
         Width = Number("Appearance", "Width", .065f, .015f, .35f, "Stroke in world units. 线宽。");

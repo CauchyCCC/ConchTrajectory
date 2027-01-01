@@ -1,5 +1,5 @@
-ConchTrajectory 1.0.0  •  Hollow Knight: Silksong
-Windows x64 · Steam 1.0.30000 · BepInExPack_Silksong 1.0.3
+ConchTrajectory 1.1.0  •  Hollow Knight: Silksong
+Windows x64 · Steam 1.1.33502 / 1.0.30000 · BepInExPack_Silksong 1.0.3
 https://github.com/CauchyCCC/ConchTrajectory
 
 English
@@ -15,9 +15,22 @@ English
 4. Launch the game. Look for ConchTrajectory and Ready in BepInEx/LogOutput.log.
    Lines appear only while supported conch shells are flying. Dots mark bounces.
 
-F8 toggles the overlay. F9 reloads the file after you save changes to
+Upgrading from 1.0.0? Close the game and replace the DLL. Keep your config.
+
+During play, press Esc or Pause and choose ConchTrajectory. Use up/down to
+select a row and left/right to adjust it. Confirm Colour to edit RGB. The
+sample updates as you change the colour, opacity, width, dots and dashes.
+Settings save automatically. Back returns to the previous page.
+
+F8 or tap L3 (click the left stick) to toggle paths.
+F9 or hold L3 for 0.65 seconds to reload settings from
 BepInEx/config/local.silksong.conchtrajectory.cfg
-Color sets the RGB hex colour, Opacity ranges from 0 to 1, Width sets line width.
+
+Choose Shortcuts, confirm a row, then press a key or tap or hold a button
+and release it. Esc or Pause cancels. Backspace clears a keyboard binding.
+Choose Off to disable a controller binding. Avoid conflicts with game actions.
+Confirm a reset twice to restore that page's defaults.
+
 Close the game and remove ConchTrajectory.dll to uninstall.
 https://github.com/CauchyCCC/ConchTrajectory/blob/main/README.md
 
@@ -34,8 +47,20 @@ https://github.com/CauchyCCC/ConchTrajectory/blob/main/README.md
 4. 启动游戏。在 BepInEx/LogOutput.log 中找到 ConchTrajectory 和 Ready 即为加载成功。
    螺壳发射后才显示轨迹，圆点标记反弹位置。
 
-F8 开关显示。编辑以下配置文件并保存后，按 F9 重新加载。
+从 1.0.0 升级时请先退出游戏，只需替换原 DLL，保留配置文件。
+
+游戏中按 Esc 或手柄暂停键，选择“弹道预测”。上下选择项目，左右调整。
+选中“轨迹颜色”后按确认可编辑 RGB。颜色、不透明度、线宽、反弹点和
+虚线样式均可预览，改动自动保存。返回时游戏保持暂停。
+
+F8 或短按 L3（按下左摇杆再松开）开关轨迹。
+F9 或长按 L3 至少 0.65 秒，从以下文件重载配置。
 BepInEx/config/local.silksong.conchtrajectory.cfg
-Color 为 RGB 十六进制颜色，Opacity 为 0 到 1 之间的不透明度，Width 为线宽。
+
+进入“快捷键设置”，选中要修改的一项并确认，再按下新键，或短按、长按
+手柄按键后松开。按 Esc 或暂停键取消。键盘录入时按退格可清除绑定，
+手柄左右切换到“未绑定”即可停用。请避开游戏常用键。连续确认两次
+“恢复默认外观”或“恢复默认按键”可分别重置。
+
 卸载时请退出游戏并移走 ConchTrajectory.dll。
 https://github.com/CauchyCCC/ConchTrajectory/blob/main/README.zh.md

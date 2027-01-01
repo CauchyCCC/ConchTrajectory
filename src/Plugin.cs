@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace ConchTrajectory;
 
-[BepInPlugin(Id, "ConchTrajectory", "1.0.0")]
+[BepInPlugin(Id, "ConchTrajectory", "1.1.0")]
 public sealed class Plugin : BaseUnityPlugin
 {
     public const string Id = "local.silksong.conchtrajectory";
@@ -26,6 +26,9 @@ public sealed class Plugin : BaseUnityPlugin
     private float retryAt;
     private int errors;
     private bool legacyUnavailable;
+    private readonly PadShortcuts pad = new();
+    internal SettingsMenu? Menu { get; private set; }
+    private float nextMenuAttempt;
 
     private void Awake()
     {
@@ -137,22 +140,51 @@ public sealed class Plugin : BaseUnityPlugin
         catch (InvalidOperationException) { legacyUnavailable = true; return false; }
     }
 
-    private void Update()
+    private void UpdateControls()
     {
-        if (Instance == null || !Application.isFocused) return;
-        CheckShortcuts();
+        if (Instance == null) return;
+        var gm = GameManager.SilentInstance;
+        var ui = gm ? gm.ui : null;
+        try
+        {
+            if (Menu != null && !Menu.Alive) { Menu.Dispose(); Menu = null; }
+            if (Menu == null && ui && ui!.pauseMenuScreen && ui.pauseMenuScreen.gameObject.activeInHierarchy &&
+                Time.unscaledTime >= nextMenuAttempt)
+            {
+                nextMenuAttempt = Time.unscaledTime + 1;
+                Menu = SettingsMenu.Attach(this, ui);
+            }
+            Menu?.Tick();
+        }
+        catch (Exception ex)
+        {
+            Warn(ex);
+            Menu?.Dispose(); Menu = null;
+            nextMenuAttempt = Time.unscaledTime + 5;
+        }
+        // A custom binding can also be used for menu navigation. Do not trigger it
+        // while navigating the title screen, pausing, remapping or leaving a menu.
+        if (!Application.isFocused || Menu?.Blocking == true || !ui ||
+            ui!.uiState != GlobalEnums.UIState.PLAYING ||
+            (ui.pauseMenuScreen && ui.pauseMenuScreen.gameObject.activeInHierarchy))
+        {
+            pad.Reset();
+            return;
+        }
+        CheckShortcuts(Pad.Current, Time.unscaledTime);
     }
 
-    internal void CheckShortcuts()
+    internal void CheckShortcuts(object? gamepad = null, float now = 0)
     {
         try
         {
-            if (Pressed(Settings.ToggleKey.Value))
+            var action = pad.Poll(gamepad, now, Settings.TogglePad.Value, Settings.ReloadPad.Value);
+            if (action == Command.Toggle || Pressed(Settings.ToggleKey.Value))
             {
                 Settings.Enabled.Value = !Settings.Enabled.Value;
                 Logger.LogInfo($"Trajectories enabled={Settings.Enabled.Value}");
             }
-            else if (Pressed(Settings.ReloadKey.Value))
+            else if (action == Command.Reload || Pressed(Settings.ReloadKey.Value))
             {
                 Config.Reload();
                 OnConfiguration(this, EventArgs.Empty);
@@ -164,6 +196,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void LateUpdate()
     {
+        UpdateControls();
         if (Live.Count == 0) return;
         try
         {
@@ -223,6 +256,13 @@ public sealed class Plugin : BaseUnityPlugin
             if (pair.Value.LaunchScene == oldScene.handle) expired.Add(pair.Key);
         foreach (int id in expired) Remove(id);
         if (expired.Count > 0) Drawing?.Hide();
+    }
+
+    private void OnDisable()
+    {
+        Menu?.Dispose(); Menu = null;
+        pad.Reset();
+        Drawing?.Hide();
     }
 
     private void OnDestroy()

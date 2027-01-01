@@ -28,6 +28,19 @@ foreach ($folder in $src, $archive) {
         throw "License mismatch in $folder"
     }
 }
+if ((Get-FileHash -LiteralPath "$src\docs\cover.jpg").Hash -ne (Get-FileHash -LiteralPath "$Project\docs\cover.jpg").Hash) {
+    throw 'Video cover missing or changed'
+}
+foreach ($name in 'README.md','README.zh.md') {
+    $text = Get-Content -LiteralPath "$src\$name" -Raw
+    if (!$text.Contains('(docs/cover.jpg)](https://www.bilibili.com/video/BV1tX2vz2EsH/)') -or
+        !$text.Contains("releases/download/v$version/ConchTrajectory-$version.zip")) { throw "Invalid cover or installer link in $name" }
+}
+$guide = Get-Content -LiteralPath "$archive\ConchTrajectory-README.txt" -Raw
+if (!$guide.StartsWith("ConchTrajectory $version ") -or !$guide.Contains('Shortcuts') -or !$guide.Contains('快捷键设置')) {
+    throw 'Missing or outdated bilingual installation instructions'
+}
+Write-Host 'PASS clickable cover, versioned links, license and bilingual instructions.'
 $plugin = 'BepInEx\plugins\ConchTrajectory\ConchTrajectory.dll'
 $digest = (Get-FileHash -LiteralPath "$archive\$plugin").Hash
 New-Item -ItemType Directory -Path "$src\.tools\pack" -Force | Out-Null

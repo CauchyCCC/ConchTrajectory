@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <GameAssembly Include="mscorlib;netstandard;System;System.Core;UnityEngine;UnityEngine.CoreModule;UnityEngine.Physics2DModule;UnityEngine.InputLegacyModule;Unity.InputSystem;Assembly-CSharp;PlayMaker"/>
+    <GameAssembly Include="UnityEngine.UI;UnityEngine.UIModule;UnityEngine.TextRenderingModule;UnityEngine.AnimationModule;TeamCherry.Localization"/>
     <Reference Include="@(GameAssembly)">
       <HintPath>$(ManagedDir)\%(Identity).dll</HintPath>
       <Private>false</Private>

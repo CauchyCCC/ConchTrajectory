@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line follows each shell from its current position, and a dot marks each predicted bounce. Parry a shell and the line follows its new direction.
 
-**[Download v1.0.0 for Windows](https://github.com/CauchyCCC/ConchTrajectory/releases/download/v1.0.0/ConchTrajectory-1.0.0.zip)** · [Release notes](https://github.com/CauchyCCC/ConchTrajectory/releases/tag/v1.0.0) · [BepInEx loader](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
+**[Download v1.1.0 for Windows](https://github.com/CauchyCCC/ConchTrajectory/releases/download/v1.1.0/ConchTrajectory-1.1.0.zip)** · [Release notes](https://github.com/CauchyCCC/ConchTrajectory/releases/tag/v1.1.0) · [BepInEx loader](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
 
 [Watch the gameplay demo on Bilibili (Chinese captions)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
@@ -12,11 +12,11 @@ See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line 
 
 ## Install
 
-Tested on Steam for Windows x64, game **1.0.30000**, with **BepInExPack_Silksong 1.0.3** (BepInEx 5.4.23.4). Other game versions may behave differently.
+Tested on Steam for Windows x64 with game versions **1.1.33502** and **1.0.30000**, using **BepInExPack_Silksong 1.0.3** (BepInEx 5.4.23.4). The same plugin works on both builds.
 
 1. Close the game. In Steam, right-click the game and choose **Manage → Browse local files**. Keep the folder containing `Hollow Knight Silksong.exe` open.
 2. If BepInEx 5 is already working, skip this step. Otherwise, extract [BepInExPack_Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/) to a temporary folder. Open `BepInExPack` and copy **its contents** into the game folder. Check that `winhttp.dll` sits beside the game executable.
-3. Extract **ConchTrajectory-1.0.0.zip** from the release assets. Merge its `BepInEx` folder into the game folder. Keep only one copy of the plugin. The correct location relative to the game folder is
+3. Extract **ConchTrajectory-1.1.0.zip** from the release assets. Merge its `BepInEx` folder into the game folder. Keep only one copy of the plugin. The correct location relative to the game folder is
 
    ```text
    BepInEx/plugins/ConchTrajectory/ConchTrajectory.dll
@@ -24,18 +24,31 @@ Tested on Steam for Windows x64, game **1.0.30000**, with **BepInExPack_Silksong
 
 4. Launch the game. If you use a mod manager with separate profiles, put the DLL under the active profile’s `BepInEx/plugins` folder and launch through that profile.
 
-The plugin ZIP contains a DLL and bilingual instructions. GitHub’s **Source code** downloads are for developers. Players do not need the .NET SDK.
+Upgrading from v1.0.0? Close the game and replace the existing DLL. The mod keeps your settings. The ZIP contains the plugin, the MIT license and bilingual instructions. GitHub’s **Source code** downloads are for developers. Players do not need the .NET SDK.
 
 ## Playing
 
 Look for shells fired by **Driznit**, **Driznarga**, **Great Conchflies** and **Raging Conchfly**. Each path shortens as the shell travels and disappears when it breaks, despawns or leaves the scene. The overlay reads game state without changing movement, damage or enemy behaviour.
 
-| Key | Action |
-| --- | --- |
-| **F8** | Toggle the overlay and save the setting |
-| **F9** | Reload the configuration after editing it |
+### Pause menu
 
-After the first launch, edit `BepInEx/config/local.silksong.conchtrajectory.cfg`. Save the file and press **F9**. If you changed the reload key, press the previous key once.
+Press **Esc** or the controller’s pause button during play. Choose **ConchTrajectory** between the options and quit buttons. The panel uses the game’s fonts, ornaments, cursors and menu sounds. Chinese game locales use Chinese labels. Other locales use English.
+
+- Move up and down to select a row. Press left or right to adjust it. The preview updates immediately and changes save automatically.
+- On **Colour**, cycle through nine presets or confirm to edit individual RGB channels. You can also change opacity, line width, bounce marker radius, dash length and gap length.
+- In **Shortcuts**, confirm a row and press a new key, or tap or hold a controller button and release it. Press Esc or Pause to cancel. Backspace clears a keyboard binding. On a gamepad row, cycle left or right to **Off** to unbind it.
+- Reset appearance and shortcuts separately by confirming twice. Back returns one level and keeps the game paused.
+
+| In-game action | Keyboard default | Controller default |
+| --- | --- | --- |
+| Toggle paths and save | **F8** | **Tap L3** (click and release the left stick) |
+| Reload configuration from disk | **F9** | **Hold L3** for at least 0.65 seconds |
+
+A tap and a hold can share one button. With the defaults, holding L3 reloads once and releasing it leaves visibility unchanged. The menu checks for duplicate mod shortcuts. Game actions still work on their original buttons, so avoid bindings you use in combat.
+
+### Configuration file
+
+After the first launch, you can edit `BepInEx/config/local.silksong.conchtrajectory.cfg`. Save the file and press **F9** during play. If you changed the reload key, use the previous key once.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -44,6 +57,7 @@ After the first launch, edit `BepInEx/config/local.silksong.conchtrajectory.cfg`
 | `Width` / `DotRadius` | `0.065` / `0.112` | Line width and dot radius in world units. Set the radius to 0 to hide dots |
 | `Dash` / `Gap` | `0.34` / `0.20` | Dash length and spacing |
 | `ToggleKey` / `ReloadKey` | `F8` / `F9` | Unity Input System key names |
+| `TogglePad` / `ReloadPad` | `L3` / `HoldL3` | Controller bindings. Prefix a button with `Hold` for a long press. Use `None` to unbind |
 | `Refresh` | `0.1` | Seconds between terrain checks. Turns can trigger an earlier update |
 | `MaxLength` / `MaxTurns` | `110` / `64` | Limits per path. Set MaxTurns to 0 to show only the first segment |
 
@@ -69,7 +83,9 @@ $game = 'C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong'
 
 Setup downloads a pinned .NET 10 SDK and loader into project-local folders and verifies their hashes. Game assemblies are read from the local installation. These commands build into `artifacts/` and test installation in an isolated directory. They do not deploy to Steam.
 
-In a controlled Unity test using native projectiles and terrain samples from four rooms, 1,149 of 1,152 initial paths matched all observed events. After live updates, 3,291 of 3,292 contacts matched the turn axis or break outcome within 0.10 world units. These samples did not cover full playthroughs or every attack.
+The pause menu was tested in the Unity player with a virtual keyboard and gamepad. Physical controller layouts remain unverified.
+
+The release DLL passed the fixed Unity tests on both game builds. These covered four parry directions, 12 simultaneous shells and terrain samples from four rooms. The [test report](docs/Testing.md) lists results from 1,152 additional launches per build. Sharp corners can still change later bounces.
 
 [Prediction details (中文)](docs/Mechanics.md) · [Test methods (中文)](docs/Testing.md) · [Silksong modding templates](https://github.com/silksong-modding/Silksong.Modding.Templates)
 

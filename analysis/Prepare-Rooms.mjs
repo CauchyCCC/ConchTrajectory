@@ -45,7 +45,7 @@ for (const [room,owner,offset] of [
   const origin=add(at(shooter,m,[0,0]).p,offset);
   const start=text.length;
   put('ROOM',room);
-  // Only the Unity 6000.0.50f1 collider layouts verified on the target build.
+  // Collider layouts checked on Unity 6000.0.50f1 and 6000.0.61f1.
   if (!schemas.get(68)?.some(f=>f.field==='m_AdjacentEndPoint') ||
       !schemas.get(61)?.some(f=>f.field==='m_Size'))
     throw new Error('Unexpected collider layout');

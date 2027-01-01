@@ -59,13 +59,28 @@ if ($Installed) {
     Write-Host 'Installed binary matches. Lab is absent from the game folder.'
 }
 if ($CompareBaseline) {
-    $expected = [ordered]@{
-        'Hollow Knight Silksong.exe' = '5957B04989DE6E242938F5EE0FC745A5B1AF42DA8CCA44B0E6F8DAF30D836496'
-        'Hollow Knight Silksong_Data\Managed\Assembly-CSharp.dll' = '70713BB2B1F1B0C4C6B7007FA6A8446CF79818CB5E308C48C094C4D1DE7114BB'
-        'Hollow Knight Silksong_Data\Managed\PlayMaker.dll' = '6EBC8EE3F805576395CCA2AE391473F653128083C70B41F1E0AACBDB4FCC3EC9'
+    # Match an entire known Steam build. Never mix managed DLLs from different updates.
+    $exe = (Get-FileHash -LiteralPath (Join-Path $GameDir 'Hollow Knight Silksong.exe')).Hash
+    switch -Exact ($exe) {
+        '5957B04989DE6E242938F5EE0FC745A5B1AF42DA8CCA44B0E6F8DAF30D836496' {
+            $build = '1.0.30000'
+            $expected = [ordered]@{
+                'Hollow Knight Silksong_Data\Managed\Assembly-CSharp.dll' = '70713BB2B1F1B0C4C6B7007FA6A8446CF79818CB5E308C48C094C4D1DE7114BB'
+                'Hollow Knight Silksong_Data\Managed\PlayMaker.dll' = '6EBC8EE3F805576395CCA2AE391473F653128083C70B41F1E0AACBDB4FCC3EC9'
+            }
+        }
+        '8CCDA7D9009D457F8F62FBE77A7853B82D8F2EA499C0AE84218EBF8ECAA69F8D' {
+            $build = '1.1.33502'
+            $expected = [ordered]@{
+                'Hollow Knight Silksong_Data\Managed\Assembly-CSharp.dll' = '38B721584AC2B205BF0771A55DEF07F93C1E6270E1CC2927EAB078DE803A2139'
+                'Hollow Knight Silksong_Data\Managed\PlayMaker.dll' = '45160E81D20C2E603E88EB783EED1949722F9B28EB390810EE13078D3ED99BC5'
+            }
+        }
+        default { throw 'Unrecognized game executable. Compare the new game build before adding a baseline.' }
     }
+    Write-Host "Unchanged Hollow Knight Silksong.exe ($build)"
     foreach ($rel in $expected.Keys) {
-        if ((Get-FileHash -LiteralPath (Join-Path $GameDir $rel)).Hash -ne $expected[$rel]) { throw "Different from 1.0.30000 baseline: $rel" }
+        if ((Get-FileHash -LiteralPath (Join-Path $GameDir $rel)).Hash -ne $expected[$rel]) { throw "Different from $build baseline: $rel" }
         Write-Host "Unchanged $rel"
     }
 }
