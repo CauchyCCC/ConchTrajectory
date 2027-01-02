@@ -120,6 +120,8 @@ public sealed partial class Lab
             count++;
         }
         if (count != 5) throw new Exception("Unexpected conch count");
+        var fade = FadeScene(root.transform, center, plugin);
+        while (fade.MoveNext()) yield return fade.Current;
         var extra = MoreCases(root, center, plugin);
         while (extra.MoveNext()) yield return extra.Current;
         if (root) Destroy(root);

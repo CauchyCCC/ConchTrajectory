@@ -14,6 +14,6 @@
     <PathMap>$(RootDir)=/_/ConchTrajectory/</PathMap>
     <NuGetAudit>false</NuGetAudit>
     <DebugType>portable</DebugType>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
 </Project>

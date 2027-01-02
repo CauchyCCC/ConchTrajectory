@@ -27,8 +27,8 @@ internal sealed class Options
             TogglePad = config.Bind("General", "TogglePad", PadBinding.DoubleL3, "Toggle enemy paths. Double = double tap. 手柄开关敌方弹道。");
             ReloadPad = config.Bind("General", "ReloadPad", PadBinding.HoldL3, "Reload. Hold = 0.65 s. 手柄重载。");
             AimPad = config.Bind("General", "AimPad", PadBinding.L3, "Toggle aim. None disables. 手柄开关瞄准。");
-            Original = new StrokeStyle(config, "Appearance");
-            Returned = new StrokeStyle(config, "Deflected");
+            Original = new StrokeStyle(config, "Appearance", canFade: true);
+            Returned = new StrokeStyle(config, "Deflected", canFade: true);
             Cutter = new StrokeStyle(config, "Conchcutter", "#FFCA76");
             Refresh = BindFloat(config, "Prediction", "Refresh", .1f, .016f, .5f, "Seconds between terrain refreshes. 地形重查间隔。");
             Range = BindFloat(config, "Prediction", "MaxLength", 110f, 2, 400, "Maximum path length per projectile. 路径长度上限。");
@@ -64,8 +64,10 @@ internal sealed class StrokeStyle
 {
     internal readonly ConfigEntry<string> Color;
     internal readonly ConfigEntry<float> Opacity, Width, Dash, Gap, DotRadius;
+    internal readonly ConfigEntry<float>? FadeStrength;
+    internal float Fade => FadeStrength?.Value ?? 0f;
 
-    internal StrokeStyle(ConfigFile config, string section, string color = "#85FFE1")
+    internal StrokeStyle(ConfigFile config, string section, string color = "#85FFE1", bool canFade = false)
     {
         Color = config.Bind(section, "Color", color, "RGB color, #RRGGBB. 轨迹颜色。");
         Opacity = Number("Opacity", .68f, 0, 1, "Line opacity. 轨迹不透明度。");
@@ -73,6 +75,9 @@ internal sealed class StrokeStyle
         Dash = Number("Dash", .34f, .07f, 2f, "Dash length. 虚线实段长度。");
         Gap = Number("Gap", .20f, .05f, 2f, "Gap length. 虚线间距。");
         DotRadius = Number("DotRadius", .112f, 0, .45f, "Bounce marker radius. 反弹圆点半径，0 关闭。");
+        if (canFade)
+            FadeStrength = Number("FadeStrength", Core.PathFade.DefaultStrength, 0, 1,
+                "Far-path opacity reduction. 0 keeps uniform opacity. 远端渐淡强度，0 为均匀显示。");
         ConfigEntry<float> Number(string key, float value, float min, float max, string doc) =>
             Options.BindFloat(config, section, key, value, min, max, doc);
     }
@@ -85,6 +90,7 @@ internal sealed class StrokeStyle
         Dash.Value = other.Dash.Value;
         Gap.Value = other.Gap.Value;
         DotRadius.Value = other.DotRadius.Value;
+        if (FadeStrength != null && other.FadeStrength != null) FadeStrength.Value = other.Fade;
     }
 
     internal Color Tint

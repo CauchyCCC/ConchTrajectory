@@ -69,6 +69,10 @@ $out.Add('')
 if ($menu) {
     $out.Add("[菜单与虚拟输入测试](tests/$menu/lab.txt) · [暂停入口](tests/$menu/entry.jpg) · [三组外观](tests/$menu/profiles.jpg) · [弹回轨迹](tests/$menu/returned.jpg) · [螺切刃](tests/$menu/cutter.jpg) · [自定义颜色](tests/$menu/rgb.jpg) · [快捷键](tests/$menu/keys.jpg)")
     $out.Add('')
+    $out.Add("三枚钻头同屏的实际渲染对比，显示同一帧的[均匀轨迹](tests/$regular/fade-before.png)与[默认渐淡](tests/$regular/fade-after.png)，以及[再飞行 25 个物理帧后](tests/$regular/fade-later.png)的轨迹。")
+    $out.Add('')
+    $out.Add("[菜单渐淡强度](tests/$menu/fade.jpg) · [英文菜单](tests/$menu/fade-en.jpg)")
+    $out.Add('')
 }
 if ($aim) {
     $out.Add("[螺切刃预瞄与飞行测试](tests/$aim/lab.txt) · [预瞄图层](tests/$aim/aim.png)")

@@ -53,7 +53,8 @@ if (!$process.WaitForExit(210000)) {
 }
 $evidence = @('LogOutput.log','lab.txt')
 if ($Menu) { $evidence += 'options.jpg','entry.jpg','home.jpg','home-en.jpg','profiles.jpg','appearance.jpg','returned.jpg','cutter.jpg','rgb.jpg','keys.jpg','closed.jpg','appearance-en.jpg','keys-en.jpg' }
-if (!$Survey -and !$Menu -and !$Aim) { $evidence += 'preview.png' }
+if ($Menu) { $evidence += 'fade.jpg','fade-en.jpg' }
+if (!$Survey -and !$Menu -and !$Aim) { $evidence += 'preview.png','fade-before.png','fade-after.png','fade-later.png' }
 if ($Aim) { $evidence += 'aim.png' }
 foreach ($name in $evidence) {
     $file = Join-Path $Profile $name

@@ -1,4 +1,4 @@
-ConchTrajectory 1.2.0  •  Hollow Knight: Silksong
+ConchTrajectory 1.2.1  •  Hollow Knight: Silksong
 Windows x64 · Steam 1.1.33502 · BepInExPack_Silksong 1.0.3
 https://github.com/CauchyCCC/ConchTrajectory
 
@@ -15,9 +15,10 @@ English
 4. Launch the game. Look for ConchTrajectory and Ready in BepInEx/LogOutput.log.
    Enemy paths appear at launch. Dots mark predicted bounces.
 
-Upgrading? Close the game, replace the DLL and keep your config. Your current
-style is copied once to deflected paths. The old default L3 enemy toggle moves
-to a double tap. Custom shortcuts take priority over the new aim bindings.
+Upgrading? Close the game, replace the DLL and keep your config. All styles
+and shortcuts from v1.2.0 carry over. When upgrading from v1.0 or v1.1 your
+style is copied once to deflected paths. The default L3 enemy toggle moves
+to a double tap. Your custom shortcuts take priority.
 
 During play, press Esc or Pause and choose ConchTrajectory. Use up/down to
 select a row and left/right to adjust it. Confirm Colour to edit RGB. The
@@ -26,8 +27,11 @@ Settings save automatically. Back returns to the previous page.
 
 Original, deflected and Conchcutter paths have independent styles.
 Deflected shells can still hurt you. Both enemy styles match by default.
+Choose Original paths or Deflected paths > Distance fade. Dashes and dots
+brighten as each shell approaches. At 80% (default), distant segments retain
+20% of the chosen opacity. Set 0% for uniform opacity. Conchcutter is unaffected.
 
-F7 or tap L3 (click the left stick) to toggle Conchcutter aim and flight paths.
+F7 or tap L3 (click the left stick, LS on Xbox) to toggle Conchcutter aim and flight paths.
 Equip the tool and tap once to aim continuously, then tap again to hide it.
 Aim starts off. The game varies throw height by up to 0.10 world units.
 The preview uses the midpoint and the live path follows the actual shot.
@@ -57,8 +61,9 @@ https://github.com/CauchyCCC/ConchTrajectory/blob/main/README.md
 4. 启动游戏。在 BepInEx/LogOutput.log 中找到 ConchTrajectory 和 Ready 即为加载成功。
    敌方螺壳发射后显示轨迹，圆点标记反弹位置。
 
-从旧版升级时请先退出游戏，只替换原 DLL，保留配置文件。首次升级会把原外观
-复制给弹回轨迹。原有的单击 L3 默认开关改为双击。自定义快捷键优先保留。
+从旧版升级时，退出游戏并替换原 DLL，保留配置文件。v1.2.0 的三组外观和快捷键
+均会保留。从 v1.0 或 v1.1 升级时会把原外观复制给弹回轨迹，默认的单击 L3
+开关敌方弹道改为双击。自定义快捷键优先保留。
 
 游戏中按 Esc 或手柄暂停键，选择“弹道预测”。上下选择项目，左右调整。
 选中“轨迹颜色”后按确认可编辑 RGB。颜色、不透明度、线宽、反弹点和
@@ -66,8 +71,11 @@ https://github.com/CauchyCCC/ConchTrajectory/blob/main/README.md
 
 原始轨迹、弹回轨迹和螺切刃轨迹可分别设置。弹回的钻头仍可能伤到自己，
 因此原始与弹回轨迹默认同色。
+在“原始轨迹”或“弹回轨迹”中分别调整“远端渐淡”。钻头越靠近某处，
+该处的虚线和反弹点就越清晰。默认渐淡 80%，最远处保留所设不透明度的 20%。
+调到 0% 恢复全程等亮。螺切刃不受影响。
 
-F7 或单击 L3（按下左摇杆再松开）开关螺切刃预瞄和飞行轨迹。默认关闭。
+F7 或单击 L3（垂直按下左摇杆再松开，Xbox 为 LS）开关螺切刃预瞄和飞行轨迹。默认关闭。
 装备螺切刃后按一次即可持续预瞄，再按一次关闭。游戏会随机改变投掷高度，
 偏移范围为 ±0.10 个世界单位。预瞄取中间值，发射后按实际轨迹修正。
 F8 或双击 L3 开关敌方弹道。单击松开后会等待 0.28 秒判断双击。

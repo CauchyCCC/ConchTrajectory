@@ -28,14 +28,20 @@ foreach ($folder in $src, $archive) {
         throw "License mismatch in $folder"
     }
 }
-if ((Get-FileHash -LiteralPath "$src\docs\cover.jpg").Hash -ne (Get-FileHash -LiteralPath "$Project\docs\cover.jpg").Hash) {
-    throw 'Video cover missing or changed'
+$captures = 'fade-before.png','fade-after.png','fade-later.png'
+foreach ($file in @('cover.jpg','preview.png') + $captures) {
+    if ((Get-FileHash -LiteralPath "$src\docs\$file").Hash -ne (Get-FileHash -LiteralPath "$Project\docs\$file").Hash) {
+        throw "Missing or changed image in docs/$file"
+    }
 }
 foreach ($name in 'README.md','README.zh.md') {
     $text = Get-Content -LiteralPath "$src\$name" -Raw
     if (!$text.Contains('(docs/cover.jpg)](https://www.bilibili.com/video/BV1tX2vz2EsH/)') -or
         !$text.Contains("releases/download/v$version/ConchTrajectory-$version.zip")) { throw "Invalid cover or installer link in $name" }
-    foreach ($binding in 'F7','DoubleL3','HoldL3','AimEnabled','[Deflected]','[Conchcutter]') {
+    foreach ($file in $captures) {
+        if (!$text.Contains("(docs/$file)")) { throw "Missing $file in $name" }
+    }
+    foreach ($binding in 'F7','DoubleL3','HoldL3','AimEnabled','[Deflected]','[Conchcutter]','FadeStrength') {
         if (!$text.Contains($binding)) { throw "Missing $binding in $name" }
     }
 }
@@ -43,10 +49,10 @@ $guide = Get-Content -LiteralPath "$archive\ConchTrajectory-README.txt" -Raw
 if (!$guide.StartsWith("ConchTrajectory $version ") -or !$guide.Contains('Shortcuts') -or !$guide.Contains('快捷键设置')) {
     throw 'Missing or outdated bilingual installation instructions'
 }
-foreach ($phrase in 'F7 or tap L3','F8 or double tap L3','F9 or hold L3','单击 L3','双击 L3','长按 L3','螺切刃') {
+foreach ($phrase in 'F7 or tap L3','F8 or double tap L3','F9 or hold L3','单击 L3','双击 L3','长按 L3','螺切刃','远端渐淡','Distance fade') {
     if (!$guide.Contains($phrase)) { throw "Missing control instructions for $phrase" }
 }
-Write-Host 'PASS clickable cover, versioned links, license and bilingual instructions.'
+Write-Host 'PASS distance fade captures, clickable cover, versioned links, license and bilingual instructions.'
 $plugin = 'BepInEx\plugins\ConchTrajectory\ConchTrajectory.dll'
 $digest = (Get-FileHash -LiteralPath "$archive\$plugin").Hash
 New-Item -ItemType Directory -Path "$src\.tools\pack" -Force | Out-Null

@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 namespace ConchTrajectory;
 
-/// <summary>One dynamic mesh. Each leg and each impact use one quad, independent of dash count.</summary>
+/// <summary>One dynamic mesh per style. Vertex alpha varies along the path, independent of dash count.</summary>
 internal sealed class Overlay : IDisposable
 {
     private const int AtlasWidth = 256, Row = 64;
@@ -21,6 +21,8 @@ internal sealed class Overlay : IDisposable
     private readonly MeshRenderer renderer;
     private readonly Mesh mesh;
     private readonly StrokeStyle options;
+    private readonly float[] distances = new float[Route.Capacity + 2];
+    private readonly bool bakeTint;
     private float width, dash, gap;
     private Color32 tint;
     private string? lastColor;
@@ -35,8 +37,11 @@ internal sealed class Overlay : IDisposable
     {
         this.options = options;
         Shader shader = Shader.Find("Sprites/Default");
+        // Both shaders multiply the atlas by vertex colour, including its alpha.
+        if (!shader || !shader.isSupported) shader = Shader.Find("UI/Default");
         if (!shader || !shader.isSupported) shader = Shader.Find("Unlit/Transparent");
         if (!shader || !shader.isSupported) throw new InvalidOperationException("No transparent sprite shader available.");
+        bakeTint = shader.name == "Unlit/Transparent";
         texture = new Texture2D(AtlasWidth, Row * 2, TextureFormat.RGBA32, true)
         {
             name = "CT strokes", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp,
@@ -77,7 +82,7 @@ internal sealed class Overlay : IDisposable
             width = options.Width.Value; dash = options.Dash.Value; gap = options.Gap.Value;
             lastColor = options.Color.Value; lastAlpha = options.Opacity.Value;
             tint = options.Tint;
-            if (geometryChanged || material.shader.name != "Sprites/Default") MakeAtlas();
+            if (geometryChanged || bakeTint) MakeAtlas();
         }
     }
 
@@ -89,7 +94,6 @@ internal sealed class Overlay : IDisposable
         float period = dash + gap;
         float r = Mathf.Min(width / 2, dash / 2);
         float halfSegment = Mathf.Max(0, dash * .5f - r);
-        bool bakeTint = material.shader.name != "Sprites/Default";
         for (int y = 0; y < 2 * Row; ++y)
         for (int x = 0; x < AtlasWidth; ++x)
         {
@@ -121,11 +125,16 @@ internal sealed class Overlay : IDisposable
         float radius = Mathf.Min(width, dash);
         float dot = options.DotRadius.Value * 1.375f;
         float period = dash + gap;
+        float strength = options.Fade;
+        // Every shot starts its own distance scale at the visible (interpolated)
+        // shell, including when the physics solver reuses a trimmed path.
+        distances[0] = 0;
         for (int i = 1; i < path.Count; i++)
         {
             Vector2 a = i == 1 ? start : path.Points[i - 1].Unity(), b = path.Points[i].Unity();
             Vector2 delta = b - a;
             float length = delta.magnitude;
+            distances[i] = distances[i - 1] + (V.Finite(length) ? length : 0);
             if (length < .0001f || !V.Finite(length)) continue;
             var normal = new Vector2(-delta.y, delta.x) * (radius / length);
             float trimA = path.Turns[i-1] == Side.None ? 0 : options.DotRadius.Value;
@@ -134,8 +143,24 @@ internal sealed class Overlay : IDisposable
             a += delta * (trimA / length);
             b -= delta * (trimB / length);
             length -= trimA + trimB;
-            // Anchor phase at the predicted contact so traversed dashes disappear without scrolling.
-            Quad(a, b, normal, z, .5f - length / period, .5f, 0, tint);
+            // Keep UVs anchored at the same endpoint across fade stops. The
+            // distance metric includes the gaps trimmed around the bounce dots.
+            float from = distances[i - 1] + trimA, to = distances[i] - trimB;
+            float u = .5f - length / period;
+            Color32 colour = At(tint, from, strength);
+            if (strength > 0)
+            {
+                Vector2 startPoint = a;
+                for (float stop = PathFade.NextStop(from); stop < to; stop = PathFade.NextStop(stop))
+                {
+                    var cut = Vector2.Lerp(startPoint, b, (stop - from) / length);
+                    float cutU = .5f - (to - stop) / period;
+                    var next = At(tint, stop, strength);
+                    Quad(a, cut, normal, z, u, cutU, 0, colour, next);
+                    a = cut; u = cutU; colour = next;
+                }
+            }
+            Quad(a, b, normal, z, u, .5f, 0, colour, At(tint, to, strength));
         }
         if (dot <= 0) return;
         Color32 accent = tint;
@@ -145,11 +170,19 @@ internal sealed class Overlay : IDisposable
             if (path.Turns[i] == Side.None) continue;
             Vector2 p = path.Points[i].Unity();
             const float halfU = Row * .5f / AtlasWidth;
-            Quad(p - Vector2.right * dot, p + Vector2.right * dot, Vector2.up * dot, z - .001f, .5f - halfU, .5f + halfU, .5f, accent);
+            var marker = At(accent, distances[i], strength);
+            Quad(p - Vector2.right * dot, p + Vector2.right * dot, Vector2.up * dot, z - .001f,
+                .5f - halfU, .5f + halfU, .5f, marker, marker);
         }
     }
 
-    private void Quad(Vector2 a, Vector2 b, Vector2 n, float z, float u0, float u1, float v, Color32 color)
+    private static Color32 At(Color32 tint, float distance, float strength)
+    {
+        tint.a = PathFade.Alpha(tint.a, distance, strength);
+        return tint;
+    }
+
+    private void Quad(Vector2 a, Vector2 b, Vector2 n, float z, float u0, float u1, float v, Color32 start, Color32 end)
     {
         int k = positions.Count;
         positions.Add(new Vector3(a.x - n.x, a.y - n.y, z));
@@ -158,7 +191,7 @@ internal sealed class Overlay : IDisposable
         positions.Add(new Vector3(b.x - n.x, b.y - n.y, z));
         uvs.Add(new Vector2(u0, v)); uvs.Add(new Vector2(u0, v + .5f));
         uvs.Add(new Vector2(u1, v + .5f)); uvs.Add(new Vector2(u1, v));
-        colors.Add(color); colors.Add(color); colors.Add(color); colors.Add(color);
+        colors.Add(start); colors.Add(start); colors.Add(end); colors.Add(end);
         indices.Add(k); indices.Add(k + 1); indices.Add(k + 2);
         indices.Add(k); indices.Add(k + 2); indices.Add(k + 3);
     }

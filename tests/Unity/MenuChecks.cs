@@ -86,6 +86,20 @@ public sealed partial class Lab
         menu.Localize(LanguageCode.EN);
         Screenshot(canvas,"appearance-en");
         menu.Localize(Language.CurrentLanguage());
+        Check(s.Original.Fade == .80f && s.Returned.Fade == .80f && s.Cutter.FadeStrength == null, "fade defaults");
+        Choose(6);
+        yield return new WaitForSecondsRealtime(.25f);
+        Screenshot(canvas,"fade");
+        menu.Localize(LanguageCode.EN);
+        Check(Selected().GetComponent<MenuRow>().Label.text.Trim() == "Distance fade", "English fade label");
+        Screenshot(canvas,"fade-en");
+        menu.Localize(Language.CurrentLanguage());
+        for (int i = 0; i < 18; ++i) Move(MoveDirection.Left);
+        Check(s.Original.Fade == 0f && s.Returned.Fade == .80f, "uniform opacity for original only");
+        for (int i = 0; i < 21; ++i) Move(MoveDirection.Right);
+        Check(s.Original.Fade == 1f, "maximum fade");
+        Move(MoveDirection.Left);
+        Choose(0);
         Move(MoveDirection.Right);
         Submit();
         yield return new WaitForSecondsRealtime(.2f);
@@ -107,17 +121,19 @@ public sealed partial class Lab
         Check(Current()==1,"focus original");
         Choose(2); Submit();
         yield return null;
-        Choose(6); Submit();
+        Choose(7); Submit();
         yield return null;
         Check(s.Returned.Color.Value=="#85FFE1","copy confirmation");
         Submit();
         yield return null;
-        Check(s.Returned.Color.Value=="#9ADCFF" && s.Returned.Width.Value==s.Original.Width.Value,
+        Check(s.Returned.Color.Value=="#9ADCFF" && s.Returned.Width.Value==s.Original.Width.Value &&
+            s.Returned.Fade == .95f && s.Original.Fade == .95f,
             "copy all style values");
         Choose(0);
         for(int i=0;i<5;i++) Move(MoveDirection.Right);
-        for(int i=1;i<=5;i++) { Choose(i); Move(MoveDirection.Left); }
+        for(int i=1;i<=6;i++) { Choose(i); Move(MoveDirection.Left); }
         plugin.Config.Reload();
+        Check(s.Returned.Fade == .90f && s.Original.Fade == .95f, "fade independent after reload");
         Check(s.Original.Color.Value=="#9ADCFF" && s.Returned.Color.Value=="#FF8376" &&
             Math.Abs(s.Returned.Opacity.Value-.68f)<.0001f && Math.Abs(s.Returned.Width.Value-.065f)<.0001f &&
             Math.Abs(s.Returned.DotRadius.Value-.112f)<.0001f && Math.Abs(s.Returned.Dash.Value-.34f)<.0001f &&
@@ -129,6 +145,9 @@ public sealed partial class Lab
         Choose(3); Move(MoveDirection.Right);
         Check(s.AimEnabled.Value && s.Enabled.Value && plugin.ToolDrawing?.Visible!=true,"toggle aim while paused");
         Choose(4); Submit(); yield return null;
+        Choose(6);
+        Check(Selected().GetComponent<MenuRow>().Label.text.Trim() is "恢复默认外观" or "Reset appearance",
+            "tool has no distance fade row");
         Choose(2); Move(MoveDirection.Left);
         Check(Math.Abs(s.Cutter.Width.Value-.06f)<.0001f && Math.Abs(s.Original.Width.Value-.070f)<.0001f,
             "tool has separate appearance");
@@ -295,7 +314,7 @@ public sealed partial class Lab
         Back();
         yield return null;
         Choose(1); Submit(); yield return null;
-        Choose(6);
+        Choose(7);
         Submit();
         yield return null;
         Check(s.Original.Color.Value == "#9ADCFF", "appearance reset requires confirmation");
@@ -303,6 +322,8 @@ public sealed partial class Lab
         yield return null;
         Check(s.Original.Color.Value == "#85FFE1" && Math.Abs(s.Original.Width.Value-.065f) < .0001f, "appearance reset");
         Check(s.Returned.Color.Value=="#FF8376","reset should not touch the deflected profile");
+        Check(s.Original.Fade == .80f && s.Returned.Fade == .90f && s.Cutter.Fade == 0f, "reset only original fade");
+        Write("MENU distance fade 0 to 100%, copy, independent save and reset OK");
         Back();
         Write("MENU resets OK");
 

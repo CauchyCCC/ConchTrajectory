@@ -50,7 +50,7 @@ $package = [ordered]@{
 }
 Write-LocalArchive $zip $package
 $source = [ordered]@{}
-foreach ($name in '.gitignore','.gitattributes','LICENSE','README.zh.md','docs/preview.png','docs/cover.jpg','Directory.Build.props','GameReferences.props','NuGet.Config','README.md','ConchTrajectory.slnx') {
+foreach ($name in '.gitignore','.gitattributes','LICENSE','README.zh.md','docs/preview.png','docs/fade-before.png','docs/fade-after.png','docs/fade-later.png','docs/cover.jpg','Directory.Build.props','GameReferences.props','NuGet.Config','README.md','ConchTrajectory.slnx') {
     $source[$name] = Join-Path $Project $name
 }
 foreach ($folderName in 'src','scripts','tests','analysis','docs') {

@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace ConchTrajectory.Lab;
 
 // Only present in the separate lab profile. Never included in a release or installed in the Steam folder.
-[BepInPlugin("local.silksong.conchtrajectory.lab", "ConchTrajectory Lab", "1.2.0")]
+[BepInPlugin("local.silksong.conchtrajectory.lab", "ConchTrajectory Lab", "1.2.1")]
 [BepInDependency(Plugin.Id)]
 public sealed partial class Lab : BaseUnityPlugin
 {

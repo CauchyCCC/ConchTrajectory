@@ -20,7 +20,10 @@ internal sealed partial class SettingsMenu
     };
     private int Count => page switch
     {
-        Page.Home => 7, Page.Color => 4, Page.Appearance when profile == 1 => 9, _ => 8
+        Page.Home => 7, Page.Color => 4,
+        Page.Appearance when profile == 0 => 9,
+        Page.Appearance when profile == 1 => 10,
+        _ => 8
     };
 
     private static int StyleIndex(int id) => id == 2 ? 4 : id + 1;
@@ -43,7 +46,7 @@ internal sealed partial class SettingsMenu
             sample.Settings = Style(profile);
             sample.gameObject.SetActive(page == Page.Appearance || page == Page.Color);
             foreach (var swatch in swatches) swatch.gameObject.SetActive(page == Page.Home);
-            float step = page == Page.Appearance ? (profile == 1 ? 95 : 110) : page == Page.Color ? 122 : 116;
+            float step = page == Page.Appearance ? (count == 10 ? 84 : count == 9 ? 95 : 110) : page == Page.Color ? 122 : 116;
             float start = page == Page.Appearance ? 232 : page == Page.Color ? 192 : 340;
             for (int i = 0; i < rows.Length; i++)
             {
@@ -100,7 +103,8 @@ internal sealed partial class SettingsMenu
                 Line(3, L("反弹点半径", "Bounce radius"), Number(s.DotRadius));
                 Line(4, L("虚线长度", "Dash length"), Number(s.Dash));
                 Line(5, L("虚线间距", "Gap length"), Number(s.Gap));
-                if (profile == 1) Line(6, L("复制原始轨迹外观", "Copy original style"));
+                if (s.FadeStrength != null) Line(6, L("远端渐淡", "Distance fade"), Mathf.RoundToInt(s.Fade * 100) + "%");
+                if (profile == 1) Line(7, L("复制原始轨迹外观", "Copy original style"));
                 Line(Count - 2, L("恢复默认外观", "Reset appearance"));
                 break;
             case Page.Color:
@@ -157,7 +161,8 @@ internal sealed partial class SettingsMenu
         {
             0 => L("左右切换预设，确认自定义 RGB", "Left / right for presets. Confirm to edit RGB."),
             3 => L("设为 0 即可隐藏反弹点", "Set to zero to hide the bounce markers."),
-            6 when profile == 1 => L("只复制当前外观，之后可以单独调整", "Copy once. Changes stay independent."),
+            6 when profile != 2 => L("越远越淡，设为 0% 可保持整条轨迹一样亮", "Fade along the path. Set to 0% for uniform opacity."),
+            7 when profile == 1 => L("只复制当前外观，之后可以单独调整", "Copy once. Changes stay independent."),
             _ when selected == Count - 2 => L("仅重置当前轨迹的外观", "Reset only this path style."),
             _ => L("左右调整，自动保存", "Adjust with left / right. Changes save automatically.")
         };
@@ -209,6 +214,7 @@ internal sealed partial class SettingsMenu
                 case 3: Step(s.DotRadius, delta, .005f); break;
                 case 4: Step(s.Dash, delta, .01f); break;
                 case 5: Step(s.Gap, delta, .01f); break;
+                case 6 when s.FadeStrength != null: Step(s.FadeStrength, delta, .05f); break;
                 default: return;
             }
         }
@@ -238,7 +244,7 @@ internal sealed partial class SettingsMenu
             return;
         }
         if (page == Page.Appearance && index == 0) { PageTo(Page.Color, 0); return; }
-        bool copy = page == Page.Appearance && profile == 1 && index == 6;
+        bool copy = page == Page.Appearance && profile == 1 && index == 7;
         if (index == Count - 2 || copy)
         {
             if (resetRow != index || selected != index || hintOverride == null || Time.unscaledTime > retry)
@@ -274,6 +280,7 @@ internal sealed partial class SettingsMenu
         else
         {
             Reset(s.Color); Reset(s.Opacity); Reset(s.Width); Reset(s.DotRadius); Reset(s.Dash); Reset(s.Gap);
+            if (s.FadeStrength != null) Reset(s.FadeStrength);
         }
         Render();
         Notice(L("已恢复默认值", "Defaults restored."));

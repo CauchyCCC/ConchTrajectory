@@ -57,6 +57,27 @@ sealed class Suite
 
     public void Run()
     {
+        const float fade = PathFade.DefaultStrength;
+        Assert(PathFade.Alpha(200, 0, fade) == 200 && PathFade.Alpha(200, 3, fade) == 200,
+            "full strength nearest to shell");
+        Assert(PathFade.Alpha(200, 18, fade) == 100 && PathFade.Alpha(200, 36, fade) == 40 &&
+            PathFade.Alpha(200, 400, fade) == 40, "default midpoint and far opacity floor");
+        Assert(PathFade.Alpha(197, 400, 0) == 197 && PathFade.Alpha(197, 36, 1) == 0 &&
+            PathFade.Alpha(0, 0, fade) == 0, "uniform, full fade and transparent profiles");
+        Assert(PathFade.NextStop(0) == 3 && PathFade.NextStop(3) == 18 && PathFade.NextStop(18) == 36 &&
+            float.IsPositiveInfinity(PathFade.NextStop(36)), "fade stops advance exactly once");
+        for (int level = 0; level <= 20; level++)
+        {
+            float prior = 1;
+            for (int i = 0; i <= 4000; i++)
+            {
+                float value = PathFade.Factor(i * .1f, level / 20f);
+                if (value < 0 || value > prior || prior - value > .0042f)
+                    throw new Exception("Discontinuous or non-monotonic fade");
+                prior = value;
+            }
+        }
+        Assert(true, "continuous fade across all 21 menu strengths");
         var board = new Board(1, Side.Wall);
         var f = Make();
         Predictor.Solve(board, f, route);

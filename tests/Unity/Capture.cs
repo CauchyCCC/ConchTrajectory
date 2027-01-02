@@ -62,7 +62,7 @@ public sealed partial class Lab
     }
 
     // Render the live overlay mesh on a solid field. No game art or save data is captured.
-    private void Capture(Overlay overlay, Vector2 center, string filename = "preview.png")
+    private int Capture(Overlay overlay, Vector2 center, string filename = "preview.png")
     {
         var offset = new Vector3(-2000, -3000, 0);
         var container = new GameObject("CT render test");
@@ -96,6 +96,7 @@ public sealed partial class Lab
             Write($"PIXELS highlighted={highlights}");
             File.WriteAllBytes(Path.Combine(Paths.BepInExRootPath, filename), tex.EncodeToPNG());
             if (highlights < 100) throw new Exception("Overlay produced no visible pixels");
+            return highlights;
         }
         finally
         {
@@ -103,6 +104,7 @@ public sealed partial class Lab
             RenderTexture.active = previous;
             RenderTexture.ReleaseTemporary(rt);
             Destroy(tex);
+            container.SetActive(false);
             Destroy(container);
         }
     }

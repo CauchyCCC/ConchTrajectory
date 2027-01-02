@@ -40,6 +40,16 @@ public sealed partial class Lab
         Check(custom.TogglePad.Value == PadBinding.L3 && custom.ReloadPad.Value == PadBinding.HoldRB &&
             custom.AimPad.Value == PadBinding.None, "custom bindings respected");
         Write("UPGRADE preserved legacy keyboard, gamepad and prediction settings, copied style once");
+        File.WriteAllText(path, "[General]\nSplitProfiles = true\nAimPad = RB\nAimEnabled = true\n" +
+            "[Appearance]\nColor = #338877\nOpacity = 0.45\n[Deflected]\nColor = #AA3300\nWidth = 0.12\n" +
+            "[Conchcutter]\nColor = #9966CC\n");
+        var upgraded = new Options(new ConfigFile(path, false));
+        Check(upgraded.AimEnabled.Value && upgraded.AimPad.Value == PadBinding.RB &&
+            upgraded.Original.Color.Value == "#338877" && upgraded.Original.Opacity.Value == .45f &&
+            upgraded.Returned.Color.Value == "#AA3300" && upgraded.Returned.Width.Value == .12f &&
+            upgraded.Cutter.Color.Value == "#9966CC" && upgraded.Cutter.FadeStrength == null &&
+            upgraded.Original.Fade == .8f && upgraded.Returned.Fade == .8f, "1.2.0 independent styles on upgrade");
+        Write("UPGRADE 1.2.0 profiles, bindings and aim preserved. Fade added to enemy styles only.");
     }
 
     private void PadCheck(Plugin plugin)

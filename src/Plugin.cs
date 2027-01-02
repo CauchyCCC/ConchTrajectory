@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace ConchTrajectory;
 
-[BepInPlugin(Id, "ConchTrajectory", "1.2.0")]
+[BepInPlugin(Id, "ConchTrajectory", "1.2.1")]
 public sealed class Plugin : BaseUnityPlugin
 {
     public const string Id = "local.silksong.conchtrajectory";

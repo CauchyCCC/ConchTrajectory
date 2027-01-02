@@ -190,6 +190,10 @@ internal sealed class TrailSample : MaskableGraphic
         vh.Clear();
         if (Settings == null) return;
         Color32 tint = Settings.Tint;
+        byte alpha = tint.a;
+        float strength = Settings.Fade;
+        // Four equal legs represent the full distance range of the in-game fade.
+        const float legDistance = Core.PathFade.Far * .25f;
         // Keep dots and dashes readable at half size on the overview page.
         float scale = Compact ? 116 : 82;
         float width = Settings.Width.Value * scale, radius = Settings.DotRadius.Value * scale;
@@ -204,12 +208,17 @@ internal sealed class TrailSample : MaskableGraphic
             for (float t = 0; t < len; t += Mathf.Max(1f, dash + gap))
             {
                 int n = vh.currentVertCount;
-                Vector2 a = start + dir * t, b = start + dir * Mathf.Min(t + dash, len);
-                Add(a - edge); Add(a + edge); Add(b + edge); Add(b - edge);
+                float last = Mathf.Min(t + dash, len);
+                Vector2 a = start + dir * t, b = start + dir * last;
+                tint.a = Core.PathFade.Alpha(alpha, (i - 1 + t / len) * legDistance, strength);
+                Add(a - edge); Add(a + edge);
+                tint.a = Core.PathFade.Alpha(alpha, (i - 1 + last / len) * legDistance, strength);
+                Add(b + edge); Add(b - edge);
                 vh.AddTriangle(n, n+1, n+2); vh.AddTriangle(n, n+2, n+3);
             }
             if (i < 4 && radius > 0)
             {
+                tint.a = Core.PathFade.Alpha((byte)Mathf.Min(255, (int)(alpha * 1.27f)), i * legDistance, strength);
                 int n = vh.currentVertCount;
                 Add(end);
                 for (int j = 0; j <= 32; j++)
