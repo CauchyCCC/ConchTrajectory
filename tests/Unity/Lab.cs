@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 namespace ConchTrajectory.Lab;
 
 // Only present in the separate lab profile. Never included in a release or installed in the Steam folder.
-[BepInPlugin("local.silksong.conchtrajectory.lab", "ConchTrajectory Lab", "1.1.0")]
+[BepInPlugin("local.silksong.conchtrajectory.lab", "ConchTrajectory Lab", "1.2.0")]
 [BepInDependency(Plugin.Id)]
 public sealed partial class Lab : BaseUnityPlugin
 {
@@ -62,6 +62,19 @@ public sealed partial class Lab : BaseUnityPlugin
         if (SceneManager.GetActiveScene().name != "Menu_Title")
         {
             Finish(false, "title scene missing");
+            yield break;
+        }
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-ct-aim") >= 0)
+        {
+            IEnumerator aim = AimCheck();
+            while (true)
+            {
+                object next;
+                try { if (!aim.MoveNext()) break; next = aim.Current; }
+                catch (Exception ex) { Finish(false, ex.ToString()); yield break; }
+                yield return next;
+            }
+            Finish(true, "tool aiming");
             yield break;
         }
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-ct-menu") >= 0)

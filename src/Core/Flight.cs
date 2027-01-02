@@ -22,13 +22,24 @@ internal enum End : byte { Inactive, Contact, Break, Timer, Camera, Range, Uncer
 internal readonly struct View
 {
     public readonly V Center, Half;
-    public View(V center, V half) { Center = center; Half = half; }
+    private readonly float radius;
+    public View(V center, V half) { Center = center; Half = half; radius = 0; }
+    public View(V center, float radius) { Center = center; Half = default; this.radius = radius; }
 
-    public bool Outside(V point) => Half.X > 0 && Half.Y > 0 &&
+    public bool Outside(V point) => radius > 0 ? (point - Center).Length2 >= radius * radius :
+        Half.X > 0 && Half.Y > 0 &&
         (Math.Abs(point.X-Center.X) > Half.X || Math.Abs(point.Y-Center.Y) > Half.Y);
 
     public float ExitDistance(V position, V unit)
     {
+        if (radius > 0)
+        {
+            V fromCenter = position - Center;
+            float remaining = radius * radius - fromCenter.Length2;
+            if (remaining <= 0) return 0;
+            float along = V.Dot(fromCenter, unit);
+            return (float)Math.Sqrt(along * along + remaining) - along;
+        }
         if (Half.X <= 0 || Half.Y <= 0) return float.PositiveInfinity;
         V p = position - Center;
         if (Math.Abs(p.X) > Half.X || Math.Abs(p.Y) > Half.Y) return 0;
@@ -47,13 +58,14 @@ internal readonly struct Contact
     public readonly float Distance, Seconds;
     public readonly Side Axes;
     public readonly V Normal;
-    public readonly bool Detached;
+    public readonly bool Detached, Terminal;
     public readonly int Events;
     public static int CountEvents(Side axes) => axes == Side.Corner ? 2 : axes == Side.None ? 0 : 1;
-    public Contact(V position, float distance, float seconds, Side axes, V normal = default, bool detached = false, int events = 0)
+    public Contact(V position, float distance, float seconds, Side axes, V normal = default,
+        bool detached = false, int events = 0, bool terminal = false)
     {
         Position = position; Distance = distance; Seconds = seconds; Axes = axes; Normal = normal;
-        Detached = detached;
+        Detached = detached; Terminal = terminal;
         Events = events > 0 ? events : CountEvents(axes);
     }
 }
@@ -65,7 +77,7 @@ internal interface ITerrain
 
 internal struct Rules
 {
-    public bool Known;
+    public bool Known, DiagonalAfterImpact, KeepSlideVelocity;
     public int CounterDelta, CounterLimit;
     public float ImpactThreshold, TimeoutThreshold, Decay;
 }
@@ -181,6 +193,7 @@ internal static class Predictor
             }
             at = hit.Position;
             result.Append(at, Side.None);
+            if (hit.Terminal) { result.Reason = End.Break; return; }
             if (f.DiscreteUpdates && f.View.Outside(at))
             {
                 result.Reason = hit.Axes == Side.None ? End.Camera : End.Break;
@@ -188,12 +201,17 @@ internal static class Predictor
             }
             if (hit.Detached && known && turn < max)
             {
-                // The next fixed update sets the commanded velocity again once
-                // the body clears a slope. There is no Impact state at this point.
+                // There is no Impact state on leaving a lip. Enemy FSMs restore the
+                // requested velocity every tick. The cutter sets it only on entry,
+                // so the physical tangent persists until the next actual bounce.
                 f.Timer -= hit.Seconds * rule.Decay;
                 f.MaxLength -= hit.Seconds * speed;
-                dir = heading;
-                speed = cruise;
+                if (!rule.KeepSlideVelocity) { dir = heading; speed = cruise; }
+                else if (V.Dot(dir, hit.Normal) < -.001f && !Project(ref dir, ref speed, hit.Normal))
+                {
+                    result.Reason = End.Uncertain;
+                    return;
+                }
                 continue;
             }
             if (!known || hit.Events == 0 || turn == max)
@@ -221,20 +239,34 @@ internal static class Predictor
             f.MaxLength -= hit.Seconds * speed;
             heading = new V((hit.Axes & Side.Wall) != 0 ? -heading.X : heading.X,
                             (hit.Axes & Side.FloorOrRoof) != 0 ? -heading.Y : heading.Y);
+            // Conchcutter enters at 15 degrees below horizontal. Each impact
+            // dispatches to one of four fixed 45-degree PlayMaker states.
+            if (rule.DiagonalAfterImpact)
+            {
+                const float component = .70710678f;
+                heading = new V(heading.X < 0 ? -component : component, heading.Y < 0 ? -component : component);
+            }
             dir = heading;
             speed = cruise;
             // On steep slopes the axis change may still point into the same face. The
             // repeated normal is ignored by the game. Its actual motion follows the tangent.
-            float normalSpeed = V.Dot(dir, hit.Normal);
-            if (normalSpeed < -.001f && hit.Axes != Side.Corner &&
-                Math.Abs(hit.Normal.X) > .001f && Math.Abs(hit.Normal.Y) > .001f)
+            if (V.Dot(dir, hit.Normal) < -.001f && hit.Axes != Side.Corner &&
+                Math.Abs(hit.Normal.X) > .001f && Math.Abs(hit.Normal.Y) > .001f &&
+                !Project(ref dir, ref speed, hit.Normal))
             {
-                V tangent = dir - hit.Normal * normalSpeed;
-                float length = (float)Math.Sqrt(tangent.Length2);
-                if (length < .001f) { result.Reason = End.Uncertain; return; }
-                speed *= length;
-                dir = tangent * (1 / length);
+                result.Reason = End.Uncertain;
+                return;
             }
         }
+    }
+
+    private static bool Project(ref V direction, ref float speed, V normal)
+    {
+        V tangent = direction - normal * V.Dot(direction, normal);
+        float length = (float)Math.Sqrt(tangent.Length2);
+        if (length < .001f) return false;
+        speed *= length;
+        direction = tangent * (1 / length);
+        return true;
     }
 }

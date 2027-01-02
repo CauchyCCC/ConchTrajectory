@@ -25,8 +25,11 @@ internal sealed class Projectile
     private FsmInt? counter;
     private FsmFloat? timer, speed, margin;
     private FsmVector2? fsmVelocity;
+    private string? waterTag;
     private Rules rules;
     public bool Report, Active, Dirty;
+    internal bool Returned { get; private set; }
+    internal bool IsCutter { get; private set; }
     internal readonly Route Path = new();
     internal int LaunchScene { get; private set; }
     internal bool Alive => Active && Source && Source.isActiveAndEnabled && body && body.simulated &&
@@ -36,6 +39,10 @@ internal sealed class Projectile
         Rigidbody2D rigidbody, ProjectileVelocityManager velocityManager)
     {
         Source = source; fsm = control; shape = collider; body = rigidbody; manager = velocityManager;
+        Returned = false;
+        // ToolBreakRangeHandler exists only on the player's shell. The name is
+        // localised for the inventory, so do not classify by the visible name.
+        IsCutter = source.TryGetComponent<ToolBreakRangeHandler>(out _);
         interpolated = body.interpolation == RigidbodyInterpolation2D.Interpolate;
         LaunchScene = SceneManager.GetActiveScene().handle;
         if (!fsm) return;
@@ -45,13 +52,15 @@ internal sealed class Projectile
         speed = vars.FindFsmFloat("Speed");
         margin = vars.FindFsmFloat("Camera Bound Margin");
         fsmVelocity = vars.FindFsmVector2("Velocity");
+        waterTag = IsCutter ? vars.FindFsmString("Water Tag")?.Value ?? "" : null;
         rules = ReadRules();
+        if (IsCutter) Plugin.Instance?.Aim.Observe(fsm, rules);
     }
 
     // Inspect actions already loaded by the game. Never create variables or load FSM states ourselves.
     private Rules ReadRules()
     {
-        Rules policy = default;
+        Rules policy = new Rules { DiagonalAfterImpact = IsCutter, KeepSlideVelocity = IsCutter };
         if (counter == null || timer == null) return policy;
         bool increment = false, min = false, time = false, all = false, decay = false, timeout = false;
         foreach (var state in fsm.FsmStates)
@@ -62,13 +71,15 @@ internal sealed class Projectile
                 if (action == null || !action.Enabled) continue;
                 switch (action)
                 {
+                    case SetVelocityAsAngle angle when state.Name == "UR":
+                        policy.KeepSlideVelocity = !angle.everyFrame; break;
                     case IntAdd add when add.intVariable?.Name == "Bounce Min":
                         policy.CounterDelta = add.add.Value; increment = true; break;
                     case IntTestToBool test when test.int1?.Name == "Bounce Min" && test.lessThanBool?.Name == "Bounces Ended":
                         policy.CounterLimit = test.int2.Value; min = true; break;
                     case FloatTestToBool test when test.float1?.Name == "Life Timer" && test.lessThanBool?.Name == "Life Ended":
                         policy.ImpactThreshold = test.float2.Value; time = true; break;
-                    case BoolAllTrue check when check.sendEvent?.Name == "BOUNCE BREAK" && check.boolVariables.Length == 2:
+                    case BoolAllTrue check when check.sendEvent?.Name == (IsCutter ? "BREAK" : "BOUNCE BREAK") && check.boolVariables.Length == 2:
                         string a = check.boolVariables[0].Name, b = check.boolVariables[1].Name;
                         all = (a == "Life Ended" && b == "Bounces Ended") || (a == "Bounces Ended" && b == "Life Ended");
                         break;
@@ -85,6 +96,10 @@ internal sealed class Projectile
 
     public void Launch(Vector2 dir, int layerMask)
     {
+        // LastTransition is set before the new state's OnEnter/SetDirection.
+        // Wall and floor transitions also flip direction, but never set this flag.
+        if (!IsCutter && !Returned && fsm)
+            Returned = fsm.Fsm.LastTransition?.EventName is "TINK LEFT" or "TINK RIGHT" or "TINK UP" or "TINK DOWN";
         mask = layerMask; direction = dir;
         if (contactStep != Time.fixedTime) { contactNormal = default; contactCollider = null; }
         Active = Dirty = Report = true;
@@ -101,7 +116,7 @@ internal sealed class Projectile
     {
         Source = null!; fsm = null!; shape = null!; body = null!; manager = null!;
         counter = null; timer = null; speed = null; margin = null; fsmVelocity = null;
-        rules = default; Active = Report = false; Path.Count = 0;
+        rules = default; Active = Report = Returned = IsCutter = false; Path.Count = 0;
         contactStep = -1; contactNormal = default; contactCollider = null;
     }
 
@@ -112,7 +127,7 @@ internal sealed class Projectile
         // A glancing impact without a probe event can briefly deflect one
         // component against the active FSM quadrant. SetVelocityAsAngle restores
         // the desired vector on the following fixed tick.
-        if (rules.Known && contactStep == Time.fixedTime &&
+        if (rules.Known && !rules.KeepSlideVelocity && contactStep == Time.fixedTime &&
             (actual.x * direction.x < 0 || actual.y * direction.y < 0) &&
             desired.x * direction.x > 0 && desired.y * direction.y > 0 &&
             actual.sqrMagnitude < desired.sqrMagnitude * .95f) return desired;
@@ -121,7 +136,8 @@ internal sealed class Projectile
             float inward = Vector2.Dot(actual, contactNormal);
             if (inward < -.01f) actual -= contactNormal * inward;
         }
-        if (actual.sqrMagnitude > .0001f && Mathf.Abs(actual.x) > .001f && Mathf.Abs(actual.y) > .001f)
+        if (actual.sqrMagnitude > .0001f &&
+            (rules.KeepSlideVelocity || (Mathf.Abs(actual.x) > .001f && Mathf.Abs(actual.y) > .001f)))
             return actual;
         if (desired.sqrMagnitude > .0001f) return desired;
         var value = fsmVelocity?.Value ?? default;
@@ -142,9 +158,11 @@ internal sealed class Projectile
             (lastSize - size).sqrMagnitude < .0001f && lastMin == min && life <= lastTimer + .01f &&
             (center - lastCenter).sqrMagnitude < .09f && Path.Trim(position.Core(), .045f)) return;
 
-        terrain.Bind(shape, mask, contactStep == Time.fixedTime ? contactCollider : null, contactNormal);
+        terrain.Bind(shape, mask, contactStep == Time.fixedTime ? contactCollider : null, contactNormal,
+            IsCutter, water: waterTag);
         float buffer = margin?.Value ?? 0;
-        var limits = camera && margin != null ? new View(center.Core(), new V(15 + buffer, 9 + buffer)) : default;
+        var limits = !camera ? default : IsCutter ? new View(center.Core(), GlobalSettings.Gameplay.ToolCameraDistanceBreak) :
+            margin != null ? new View(center.Core(), new V(15 + buffer, 9 + buffer)) : default;
         // Timer updates are frame-based. Estimate how much game time remains until
         // the last Update preceding the next fixed tick, especially at high FPS.
         float step = Time.fixedDeltaTime;
@@ -156,7 +174,8 @@ internal sealed class Projectile
         var flight = new Flight
         {
             Position = position.Core(), Velocity = velocity.Core(), Policy = rules, Min = min,
-            RequestedVelocity = contactStep == Time.fixedTime && manager ? manager.DesiredVelocity.Core() : default,
+            RequestedVelocity = (contactStep == Time.fixedTime || rules.KeepSlideVelocity) && manager
+                ? manager.DesiredVelocity.Core() : default,
             Timer = life - lead * rules.Decay, Step = step, View = limits, DiscreteUpdates = true,
             ViewDelay = interpolated ? lag : 0,
             MaxLength = options.Range.Value, MaxTurns = options.MaxTurns.Value
@@ -185,7 +204,7 @@ internal sealed class Projectile
     {
         var text = new StringBuilder(400);
         text.Append($"Direction {Source.GetInstanceID()} {Source.name} scene={Source.gameObject.scene.name} ");
-        text.Append($"dir={direction} normal={contactNormal} mask={mask} rules={rules.Known} ");
+        text.Append($"dir={direction} normal={contactNormal} mask={mask} rules={rules.Known} returned={Returned} cutter={IsCutter} ");
         if (shape) text.Append($"{shape.GetType().Name} {shape.bounds} ");
         if (body) text.Append($"v={body.linearVelocity} ");
         if (manager) text.Append($"desired={manager.DesiredVelocity} ");

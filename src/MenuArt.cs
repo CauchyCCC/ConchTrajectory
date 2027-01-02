@@ -182,14 +182,16 @@ internal sealed class MenuRow : Selectable, ISubmitHandler, ICancelHandler, IPoi
 // A small UI-only sample. Uses the real config, no scene colliders or projectile objects.
 internal sealed class TrailSample : MaskableGraphic
 {
-    internal Options Settings = null!;
+    internal StrokeStyle Settings = null!;
+    internal bool Compact;
 
     protected override void OnPopulateMesh(VertexHelper vh)
     {
         vh.Clear();
         if (Settings == null) return;
         Color32 tint = Settings.Tint;
-        const float scale = 82;
+        // Keep dots and dashes readable at half size on the overview page.
+        float scale = Compact ? 116 : 82;
         float width = Settings.Width.Value * scale, radius = Settings.DotRadius.Value * scale;
         float dash = Settings.Dash.Value * scale, gap = Settings.Gap.Value * scale;
         Vector2 start = new Vector2(-380, -32);

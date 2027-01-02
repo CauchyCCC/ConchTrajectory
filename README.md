@@ -2,9 +2,9 @@
 
 English | [简体中文](README.zh.md)
 
-See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line follows each shell from its current position, and a dot marks each predicted bounce. Parry a shell and the line follows its new direction.
+See where a shell will bounce in *Hollow Knight: Silksong*. A dashed line follows each shell and dots mark the predicted bounces. Give deflected shells their own style and preview your **Conchcutter** throw before you fire.
 
-**[Download v1.1.0 for Windows](https://github.com/CauchyCCC/ConchTrajectory/releases/download/v1.1.0/ConchTrajectory-1.1.0.zip)** · [Release notes](https://github.com/CauchyCCC/ConchTrajectory/releases/tag/v1.1.0) · [BepInEx loader](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
+**[Download v1.2.0 for Windows](https://github.com/CauchyCCC/ConchTrajectory/releases/download/v1.2.0/ConchTrajectory-1.2.0.zip)** · [Release notes](https://github.com/CauchyCCC/ConchTrajectory/releases/tag/v1.2.0) · [BepInEx loader](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
 
 [Watch the gameplay demo on Bilibili (Chinese captions)](https://www.bilibili.com/video/BV1tX2vz2EsH/)
 
@@ -12,11 +12,11 @@ See where a conch shell will bounce in *Hollow Knight: Silksong*. A dashed line 
 
 ## Install
 
-Tested on Steam for Windows x64 with game versions **1.1.33502** and **1.0.30000**, using **BepInExPack_Silksong 1.0.3** (BepInEx 5.4.23.4). The same plugin works on both builds.
+v1.2.0 was tested on the Windows x64 Steam build **1.1.33502** with **BepInExPack_Silksong 1.0.3** (BepInEx 5.4.23.4).
 
 1. Close the game. In Steam, right-click the game and choose **Manage → Browse local files**. Keep the folder containing `Hollow Knight Silksong.exe` open.
 2. If BepInEx 5 is already working, skip this step. Otherwise, extract [BepInExPack_Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/) to a temporary folder. Open `BepInExPack` and copy **its contents** into the game folder. Check that `winhttp.dll` sits beside the game executable.
-3. Extract **ConchTrajectory-1.1.0.zip** from the release assets. Merge its `BepInEx` folder into the game folder. Keep only one copy of the plugin. The correct location relative to the game folder is
+3. Extract **ConchTrajectory-1.2.0.zip** from the release assets. Merge its `BepInEx` folder into the game folder. Keep only one copy of the plugin. The correct location relative to the game folder is
 
    ```text
    BepInEx/plugins/ConchTrajectory/ConchTrajectory.dll
@@ -24,47 +24,59 @@ Tested on Steam for Windows x64 with game versions **1.1.33502** and **1.0.30000
 
 4. Launch the game. If you use a mod manager with separate profiles, put the DLL under the active profile’s `BepInEx/plugins` folder and launch through that profile.
 
-Upgrading from v1.0.0? Close the game and replace the existing DLL. The mod keeps your settings. The ZIP contains the plugin, the MIT license and bilingual instructions. GitHub’s **Source code** downloads are for developers. Players do not need the .NET SDK.
+**Upgrading from an earlier release?** Close the game and replace the DLL. Keep the configuration file. Your existing style is copied once to deflected shells. The old default L3 toggle for enemy paths moves to a double tap. Custom bindings take priority. If F7 or a single L3 tap is already in use by the mod, the corresponding aim shortcut starts unbound.
+
+The ZIP contains the plugin, the MIT license and bilingual instructions. GitHub’s **Source code** downloads are for developers. Players do not need the .NET SDK.
 
 ## Playing
 
 Look for shells fired by **Driznit**, **Driznarga**, **Great Conchflies** and **Raging Conchfly**. Each path shortens as the shell travels and disappears when it breaks, despawns or leaves the scene. The overlay reads game state without changing movement, damage or enemy behaviour.
 
+**Deflected shells can still hurt you.** Wall bounces keep the current style. Parrying a shell switches its remaining path to the deflected style until it disappears. Both enemy styles match by default.
+
+**Conchcutter aim** starts off. Equip the tool and tap **F7** or **L3** once. An amber line follows your movement, facing and wall slides. Tap again to switch it off. The preview hides while paused, during room transitions and when the tool is unequipped. The game randomises the launch height by ±0.10 world units. The preview uses the midpoint and the live path corrects to the actual shot. A small offset near a corner can change later bounces.
+
+| In-game action | Keyboard default | Controller default |
+| --- | --- | --- |
+| Toggle Conchcutter aim and flight paths | **F7** | **Tap L3** |
+| Toggle original and deflected enemy paths | **F8** | **Double tap L3** |
+| Reload configuration from disk | **F9** | **Hold L3** for at least 0.65 seconds |
+
+L3 is the left stick click. The default single tap waits 0.28 seconds after release for a possible second tap. Holding L3 reloads once without toggling either overlay. The two switches save independently. R3 remains available for the game.
+
 ### Pause menu
 
 Press **Esc** or the controller’s pause button during play. Choose **ConchTrajectory** between the options and quit buttons. The panel uses the game’s fonts, ornaments, cursors and menu sounds. Chinese game locales use Chinese labels. Other locales use English.
 
+- Choose **Original paths**, **Deflected paths** or **Conchcutter paths**. Under Deflected paths, confirm **Copy original style** twice to match the current original style once.
 - Move up and down to select a row. Press left or right to adjust it. The preview updates immediately and changes save automatically.
 - On **Colour**, cycle through nine presets or confirm to edit individual RGB channels. You can also change opacity, line width, bounce marker radius, dash length and gap length.
-- In **Shortcuts**, confirm a row and press a new key, or tap or hold a controller button and release it. Press Esc or Pause to cancel. Backspace clears a keyboard binding. On a gamepad row, cycle left or right to **Off** to unbind it.
+- In **Shortcuts**, confirm a row and press a new key, or tap, double tap or hold a controller button and release it. Press Esc or Pause to cancel. Backspace clears a keyboard binding. On a gamepad row, cycle left or right to **Off** to unbind it.
 - Reset appearance and shortcuts separately by confirming twice. Back returns one level and keeps the game paused.
 
-| In-game action | Keyboard default | Controller default |
-| --- | --- | --- |
-| Toggle paths and save | **F8** | **Tap L3** (click and release the left stick) |
-| Reload configuration from disk | **F9** | **Hold L3** for at least 0.65 seconds |
-
-A tap and a hold can share one button. With the defaults, holding L3 reloads once and releasing it leaves visibility unchanged. The menu checks for duplicate mod shortcuts. Game actions still work on their original buttons, so avoid bindings you use in combat.
+The menu checks for duplicate mod shortcuts. Game actions still work on their original buttons, so avoid bindings you use in combat.
 
 ### Configuration file
 
 After the first launch, you can edit `BepInEx/config/local.silksong.conchtrajectory.cfg`. Save the file and press **F9** during play. If you changed the reload key, use the previous key once.
 
+The `[Appearance]`, `[Deflected]` and `[Conchcutter]` sections each contain the six style settings below. Keep `SplitProfiles = true` to prevent repeating the one-time migration.
+
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `Enabled` | `true` | Show paths |
-| `Color` / `Opacity` | `#85FFE1` / `0.68` | RGB colour and opacity from 0 to 1 |
+| `Enabled` / `AimEnabled` | `true` / `false` | Enemy paths and Conchcutter aim |
+| `Color` / `Opacity` | `#85FFE1` / `0.68` | Conchcutter uses `#FFCA76`. Opacity ranges from 0 to 1 |
 | `Width` / `DotRadius` | `0.065` / `0.112` | Line width and dot radius in world units. Set the radius to 0 to hide dots |
 | `Dash` / `Gap` | `0.34` / `0.20` | Dash length and spacing |
-| `ToggleKey` / `ReloadKey` | `F8` / `F9` | Unity Input System key names |
-| `TogglePad` / `ReloadPad` | `L3` / `HoldL3` | Controller bindings. Prefix a button with `Hold` for a long press. Use `None` to unbind |
+| `AimKey` / `ToggleKey` / `ReloadKey` | `F7` / `F8` / `F9` | Unity Input System key names |
+| `AimPad` / `TogglePad` / `ReloadPad` | `L3` / `DoubleL3` / `HoldL3` | Tap, double tap or hold. Use `None` to unbind |
 | `Refresh` | `0.1` | Seconds between terrain checks. Turns can trigger an earlier update |
 | `MaxLength` / `MaxTurns` | `110` / `64` | Limits per path. Set MaxTurns to 0 to show only the first segment |
 
 ## Troubleshooting
 
 - **No line at the title screen?** This is expected. Check `BepInEx/LogOutput.log` for a line containing both `ConchTrajectory` and `Ready`. If missing, check for an extra folder level and confirm the active profile.
-- **Loaded but invisible?** Check `Enabled` and `Opacity`. The overlay starts when a supported shell is flying. It does not predict windups or body charges.
+- **Loaded but invisible?** Check the corresponding toggle and opacity. Equip Conchcutter to aim. Enemy paths start at launch. Enemy wind-ups and conchfly body charges are outside the current scope.
 - **A later bounce looks wrong?** Sharp corners, moving terrain and future camera movement can change the path. [Report an issue](https://github.com/CauchyCCC/ConchTrajectory/issues) with the game version, room, enemy and a short description. Remove personal paths from any log excerpts.
 - **Uninstall** by closing the game and removing `ConchTrajectory.dll`. Keep BepInEx if other mods use it.
 
@@ -85,7 +97,7 @@ Setup downloads a pinned .NET 10 SDK and loader into project-local folders and v
 
 The pause menu was tested in the Unity player with a virtual keyboard and gamepad. Physical controller layouts remain unverified.
 
-The release DLL passed the fixed Unity tests on both game builds. These covered four parry directions, 12 simultaneous shells and terrain samples from four rooms. The [test report](docs/Testing.md) lists results from 1,152 additional launches per build. Sharp corners can still change later bounces.
+The fixed Unity tests cover four parry directions, mixed style rendering, 12 concurrent shells and Conchcutter throws while sliding, near walls and at both height offsets. The [test report](docs/Testing.md) also covers launches against collision geometry sampled from four rooms.
 
 [Prediction details (中文)](docs/Mechanics.md) · [Test methods (中文)](docs/Testing.md) · [Silksong modding templates](https://github.com/silksong-modding/Silksong.Modding.Templates)
 

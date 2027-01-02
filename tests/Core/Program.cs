@@ -25,6 +25,15 @@ sealed class SlopeEnd : ITerrain
     }
 }
 
+sealed class Water : ITerrain
+{
+    public bool Sweep(V from, V unit, float speed, float step, float range, out Contact contact)
+    {
+        contact = new Contact(from + unit * speed * step, speed * step, step, Side.None, terminal: true);
+        return true;
+    }
+}
+
 sealed class Suite
 {
     private readonly Route route = new();
@@ -70,10 +79,37 @@ sealed class Suite
         Assert(Point(1, 3, 4) && Point(2, 4.2f, 2.4f) && route.Reason == End.Range, "vertical flip preserves x");
         Predictor.Solve(new Board(5, Side.Corner), f, route);
         Assert(Point(2, 1.8f, 2.4f) && route.Turns[1] == Side.Corner, "corner flips both axes");
+        f = Make(); f.Timer = 10; f.Velocity = new V(.96592583f, -.25881905f) * 35;
+        f.Policy.DiagonalAfterImpact = true; f.MaxLength = 3;
+        Predictor.Solve(new Board(2, Side.Wall), f, route);
+        Assert(Point(1, 1.931852f, -.517638f) && Point(2, 1.224745f, -1.224745f),
+            "Conchcutter goes from 15 degrees to 45 degrees at wall");
+        Predictor.Solve(new Board(2, Side.FloorOrRoof), f, route);
+        Assert(Point(2, 2.638959f, .189469f), "Conchcutter floor sends it up at 45 degrees");
+        Predictor.Solve(new Board(2, Side.Corner), f, route);
+        Assert(Point(2, 1.224745f, .189469f), "Conchcutter corner changes both signs");
+        f.View = new View(new V(-1, 2), 5f);
+        f.Position = new V(-2, 5); f.Velocity = new V(35, 0); f.MaxLength = 110;
+        Predictor.Solve(new Board(12, Side.Wall), f, route);
+        Assert(route.Reason == End.Camera && Point(1, 3, 5), "off-centre circular tool range");
+        f.Position = new V(-1, 7);
+        Predictor.Solve(new Board(12, Side.Wall), f, route);
+        Assert(route.Reason == End.Camera && route.Count == 1, "tool at tangent is at range limit");
+        f.Position = new V(-1, 2); f.Timer = -.9f;
+        Predictor.Solve(new Board(12, Side.Wall), f, route);
+        Assert(route.Reason == End.Timer && Point(1, 2.5f, 2), "tool times out before camera range");
+        Predictor.Solve(new Water(), f, route);
+        Assert(route.Reason == End.Break && Point(1, -.3f, 2) && route.Count == 2 &&
+            route.Turns[1] == Side.None, "water stops the tool without a bounce marker");
         f = Make(); f.Timer = 10; f.Velocity = new V(3, -4); f.RequestedVelocity = new V(4, -3); f.MaxLength = 7.5f;
         Predictor.Solve(new SlopeEnd(), f, route);
         Assert(Point(1, 3, -4) && Point(2, 5, -5.5f) && route.Turns[1] == Side.None &&
                route.Reason == End.Range, "leaving a slope resumes velocity without a bounce marker");
+        f.Policy.KeepSlideVelocity = true;
+        Predictor.Solve(new SlopeEnd(), f, route);
+        Assert(Point(2, 4.5f, -6) && route.Turns[1] == Side.None,
+            "tool keeps the projected tangent after leaving a slope");
+        f.Policy.KeepSlideVelocity = false;
         Predictor.Solve(new Board(5, Side.Wall), f, route);
         Assert(Point(2, 1, -5.5f) && route.Turns[1] == Side.Wall, "wall after sliding flips commanded velocity");
         f.RequestedVelocity = new V(float.PositiveInfinity,0);
@@ -157,7 +193,9 @@ sealed class Suite
             f.MaxLength = random.NextSingle() * 100;
             f.MaxTurns = random.Next(0, 81);
             f.Velocity = new V(random.NextSingle() * 80 - 40, random.NextSingle() * 80 - 40);
-            f.View = new View(default, new V(19, 13));
+            bool cutter = (k & 1) != 0;
+            f.Policy.DiagonalAfterImpact = cutter;
+            f.View = cutter ? new View(default, 13f) : new View(default, new V(19, 13));
             var world = new Board(.02f + random.NextSingle() * 8, (Side)random.Next(1, 4));
             Predictor.Solve(world, f, route);
             if (world.Queries > Route.Capacity + 1 || route.Count > Math.Min(f.MaxTurns, Route.Capacity) + 2)
@@ -166,7 +204,8 @@ sealed class Suite
             for (int i = 1; i < route.Count; ++i)
             {
                 V p = route.Points[i];
-                if (!p.IsValid || MathF.Abs(p.X) > 19.0001f || MathF.Abs(p.Y) > 13.0001f)
+                if (!p.IsValid || MathF.Abs(p.X) > 19.0001f || MathF.Abs(p.Y) > 13.0001f ||
+                    (cutter && p.Length2 > 13.0001f * 13.0001f))
                     throw new Exception("Point outside view");
                 distance += MathF.Sqrt((p - route.Points[i - 1]).Length2);
             }

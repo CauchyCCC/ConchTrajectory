@@ -35,10 +35,16 @@ foreach ($name in 'README.md','README.zh.md') {
     $text = Get-Content -LiteralPath "$src\$name" -Raw
     if (!$text.Contains('(docs/cover.jpg)](https://www.bilibili.com/video/BV1tX2vz2EsH/)') -or
         !$text.Contains("releases/download/v$version/ConchTrajectory-$version.zip")) { throw "Invalid cover or installer link in $name" }
+    foreach ($binding in 'F7','DoubleL3','HoldL3','AimEnabled','[Deflected]','[Conchcutter]') {
+        if (!$text.Contains($binding)) { throw "Missing $binding in $name" }
+    }
 }
 $guide = Get-Content -LiteralPath "$archive\ConchTrajectory-README.txt" -Raw
 if (!$guide.StartsWith("ConchTrajectory $version ") -or !$guide.Contains('Shortcuts') -or !$guide.Contains('快捷键设置')) {
     throw 'Missing or outdated bilingual installation instructions'
+}
+foreach ($phrase in 'F7 or tap L3','F8 or double tap L3','F9 or hold L3','单击 L3','双击 L3','长按 L3','螺切刃') {
+    if (!$guide.Contains($phrase)) { throw "Missing control instructions for $phrase" }
 }
 Write-Host 'PASS clickable cover, versioned links, license and bilingual instructions.'
 $plugin = 'BepInEx\plugins\ConchTrajectory\ConchTrajectory.dll'

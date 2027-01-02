@@ -28,10 +28,18 @@ public sealed partial class Lab
         yield return null;
         var track = Track(obj);
         var before = track.Path.Points[1];
-        Check(before.X > center.x, "Initial direction");
+        Check(before.X > center.x && !track.Returned && !track.IsCutter, "Initial direction and original style");
+        var original = plugin.Settings.Original;
+        var returned = plugin.Settings.Returned;
+        Check(original.Tint == returned.Tint, "Default styles must match");
+        returned.Color.Value = "#FF8376";
+        returned.Opacity.Value = .42f;
+        returned.Width.Value = .095f;
         fsm.SendEvent("TINK LEFT");
         yield return null;
         Check(fsm.ActiveStateName == "UL" && track.Path.Points[1].X < center.x, "TINK LEFT recompute");
+        Check(track.Returned && plugin.ReturnedDrawing?.Visible == true && !plugin.Drawing!.Visible,
+            $"TINK LEFT did not switch batches ({fsm.Fsm.LastTransition?.EventName})");
         var first = track.Path.Points[0];
         yield return clock;
         yield return null;
@@ -39,7 +47,7 @@ public sealed partial class Lab
         Check(second.X < first.X && second.Y > first.Y, "Passed path not trimmed");
         Write($"CHECK deflect=UR->UL trim={first.X - second.X:F3}");
         var view = GameCameras.SilentInstance.mainCamera;
-        var overlay = plugin.Drawing!;
+        var overlay = plugin.ReturnedDrawing!;
         float maxLag = 0, maxStartError = 0;
         var rigidbody = obj.GetComponent<Rigidbody2D>();
         for (int k = 0; k < 8; ++k)
@@ -57,9 +65,12 @@ public sealed partial class Lab
         }
         Write($"CHECK interpolation maxLag={maxLag:F5} startError={maxStartError:F5}");
         Check(maxStartError < .002f, "Mesh does not start at the visible shell");
+        for (int k = 0; k < 32 && fsm.ActiveStateName == "UL"; ++k) yield return clock;
+        yield return null;
+        Check(fsm.ActiveStateName != "UL" && track.Returned && overlay.Visible, "Natural bounce lost deflection colour");
         fsm.SendEvent("PROJECTILE BREAK");
         yield return null;
-        Check(plugin.Live.Count == 0 && !plugin.Drawing!.Visible, "Break left a path");
+        Check(plugin.Live.Count == 0 && !plugin.Drawing!.Visible && !overlay.Visible, "Break left a path");
         Destroy(obj);
         yield return null;
 
@@ -93,27 +104,42 @@ public sealed partial class Lab
         yield return null;
         Check(plugin.Live.Count == population && plugin.Drawing!.Visible, "Concurrent tracking");
         var drawing = plugin.Drawing ?? throw new InvalidOperationException("Missing renderer");
+        for (int i = 0; i < population; i += 2) Fsm(group[i]).SendEvent("TINK LEFT");
+        yield return null;
+        for (int i = 0; i < population; ++i)
+            Check(Track(group[i]).Returned == (i % 2 == 0), "Mixed projectile classification");
+        void CheckStyle(Overlay batch, StrokeStyle style)
+        {
+            Check(batch.Visible && batch.Mesh.colors32[0].Equals((Color32)style.Tint), "Unexpected mesh tint or alpha");
+            var v = batch.Mesh.vertices;
+            Check(Mathf.Abs(Vector3.Distance(v[0], v[1]) - 2 * style.Width.Value) < .001f, "Unexpected mesh width");
+        }
+        CheckStyle(drawing, original);
+        CheckStyle(overlay, returned);
+        Write("CHECK mixed=3 original/3 returned, independent RGB/alpha/width, persistent after bounce");
         var gameCamera = GameCameras.SilentInstance.mainCamera;
         Write($"CAMERA-LIVE {drawing.Renderer.isVisible} layer={drawing.Renderer.gameObject.layer} cameraLayer={(gameCamera.cullingMask & (1 << drawing.Renderer.gameObject.layer)) != 0} cameraEnabled={gameCamera.enabled}");
         CheckProjection(drawing, gameCamera);
-        int vertices = plugin.Drawing!.Mesh.vertexCount;
+        int vertices = drawing.Mesh.vertexCount + overlay.Mesh.vertexCount;
         Check(vertices >= 4 * population, "Missing mesh legs");
         plugin.Settings.Enabled.Value = false;
         yield return null;
-        Check(!plugin.Drawing.Visible, "Disabled overlay is visible");
+        Check(!drawing.Visible && !overlay.Visible, "Disabled overlay is visible");
         plugin.Settings.Enabled.Value = true;
         yield return null;
-        Check(plugin.Drawing.Visible && plugin.Live.Count == population, "Re-enable lost shots");
+        Check(drawing.Visible && overlay.Visible && plugin.Live.Count == population, "Re-enable lost shots");
         Write($"CHECK simultaneous={plugin.Live.Count} vertices={vertices} toggle=off/on");
         Profile(plugin, GameCameras.SilentInstance.mainCamera);
         foreach (var p in group) p.SetActive(false);
-        Check(plugin.Live.Count == 0 && !plugin.Drawing.Visible, "OnDisable did not clean up");
+        Check(plugin.Live.Count == 0 && !drawing.Visible && !overlay.Visible, "OnDisable did not clean up");
+        returned.CopyFrom(original);
         yield return null;
         group[0].SetActive(true);
         yield return null;
         Fsm(group[0]).SendEvent("DL");
         yield return null;
-        Check(plugin.Live.Count == 1 && Track(group[0]).Path.Count > 1, "Pooled reuse failed");
+        Check(plugin.Live.Count == 1 && Track(group[0]).Path.Count > 1 && !Track(group[0]).Returned &&
+            drawing.Visible && !overlay.Visible, "Pooled reuse failed");
         Write($"CHECK reuse={Fsm(group[0]).ActiveStateName}");
         foreach (var p in group) Destroy(p);
         yield return null;
@@ -168,7 +194,7 @@ public sealed partial class Lab
         Check(unobstructed.Reason == End.Camera, "Missing camera limit");
         yield return SceneManager.UnloadSceneAsync(scene);
         yield return null;
-        Check(!plugin.Drawing.Visible && plugin.Live.Count == 0, "Scene unload left trajectories");
+        Check(!drawing.Visible && !overlay.Visible && plugin.Live.Count == 0, "Scene unload left trajectories");
         Write("CHECK unloaded and empty");
         KeyboardCheck(plugin);
     }

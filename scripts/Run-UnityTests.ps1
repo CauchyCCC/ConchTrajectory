@@ -4,9 +4,13 @@ param(
     [switch] $Installed,
     [switch] $Survey,
     [switch] $Menu,
+    [switch] $Aim,
     [int] $Seed = 143620
 )
 $ErrorActionPreference = 'Stop'
+if (([int]$Survey.IsPresent + [int]$Menu.IsPresent + [int]$Aim.IsPresent) -gt 1) {
+    throw 'Choose at most one of -Survey, -Menu and -Aim.'
+}
 $Project = Split-Path -Parent $PSScriptRoot
 $Pack = Join-Path $Project '.tools\pack\BepInExPack'
 $Profile = Join-Path $Project '.cache\Lab\BepInEx'
@@ -37,6 +41,7 @@ if (Test-Path -LiteralPath $LabLog) { Move-Item -LiteralPath $LabLog -Destinatio
 $arguments = "-batchmode -force-d3d11 -silent-crashes -ct-lab -logFile ""$out\Player.log"" --doorstop-target-assembly ""$Profile\core\BepInEx.Preloader.dll"""
 Write-Host "Unity profile: $Profile"
 if ($Menu) { $arguments += " -ct-menu" }
+elseif ($Aim) { $arguments += " -ct-aim" }
 elseif ($Survey) { $arguments += " -ct-survey -ct-seed $Seed" }
 Write-Host "Report: $out"
 $process = Start-Process -FilePath $Executable -WorkingDirectory $GameDir -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -47,8 +52,9 @@ if (!$process.WaitForExit(210000)) {
     throw "Test timed out. Inspect $out\Player.log"
 }
 $evidence = @('LogOutput.log','lab.txt')
-if ($Menu) { $evidence += 'options.jpg','entry.jpg','appearance.jpg','rgb.jpg','keys.jpg','closed.jpg','appearance-en.jpg','keys-en.jpg' }
-if (!$Survey -and !$Menu) { $evidence += 'preview.png' }
+if ($Menu) { $evidence += 'options.jpg','entry.jpg','home.jpg','home-en.jpg','profiles.jpg','appearance.jpg','returned.jpg','cutter.jpg','rgb.jpg','keys.jpg','closed.jpg','appearance-en.jpg','keys-en.jpg' }
+if (!$Survey -and !$Menu -and !$Aim) { $evidence += 'preview.png' }
+if ($Aim) { $evidence += 'aim.png' }
 foreach ($name in $evidence) {
     $file = Join-Path $Profile $name
     if ((Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).LastWriteTime -ge (Get-Item -LiteralPath "$out\plugin.txt").LastWriteTime) {

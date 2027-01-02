@@ -21,7 +21,10 @@ internal sealed class Terrain : ITerrain
     private bool circle;
     private Collider2D? previousCollider;
     private Vector2 previousNormal;
-    private bool checkStay, repeatedFace;
+    private bool checkStay, repeatedFace, preview;
+    private string? waterTag;
+    private Vector2[]? blade;
+    private int bladeLayer;
 
     internal void Release()
     {
@@ -31,13 +34,24 @@ internal sealed class Terrain : ITerrain
         checkStay = false;
     }
 
-    public void Bind(Collider2D collider, int mask, Collider2D? previous, Vector2 normal)
+    public void Bind(Collider2D collider, int mask, Collider2D? previous, Vector2 normal,
+        bool cutter = false, PhysicsScene2D? previewScene = null, string? water = null)
     {
         source = collider;
         previousCollider = previous;
         previousNormal = normal;
         checkStay = previous;
-        scene = collider.gameObject.scene.GetPhysicsScene2D();
+        preview = previewScene.HasValue;
+        scene = previewScene ?? collider.gameObject.scene.GetPhysicsScene2D();
+        waterTag = cutter ? water : null;
+        if (cutter && blade == null)
+        {
+            // Cache local vertices, never the pooled object. The damage trigger
+            // rotates independently of the square terrain collider.
+            var polygon = collider.GetComponentInChildren<PolygonCollider2D>(true);
+            blade = polygon ? polygon.points : System.Array.Empty<Vector2>();
+            bladeLayer = polygon ? polygon.gameObject.layer : collider.gameObject.layer;
+        }
         physical = new ContactFilter2D { useTriggers = false };
         physical.SetLayerMask(mask);
         sensor = physical;
@@ -46,15 +60,20 @@ internal sealed class Terrain : ITerrain
         messages.SetLayerMask(1 << 15); // the enemy-message layer on this game build
         circle = collider is CircleCollider2D;
         angle = 0;
-        size = collider.bounds.size;
+        size = preview ? default : collider.bounds.size;
         half = size * .5f;
         if (collider is BoxCollider2D box && box.edgeRadius == 0)
         {
             var scale = box.transform.lossyScale;
             size = Vector2.Scale(box.size, new Vector2(Mathf.Abs(scale.x), Mathf.Abs(scale.y)));
             angle = box.transform.eulerAngles.z;
+            if (preview) half = size * .5f;
         }
     }
+
+    // A prefab is only a geometry descriptor. It is not registered in the live
+    // physics scene, so per-instance collision pair queries do not apply.
+    private bool Ignored(Collider2D other) => !preview && Physics2D.GetIgnoreCollision(source, other);
 
     public bool Sweep(V from, V unit, float speed, float step, float range, out Contact contact)
     {
@@ -79,7 +98,7 @@ internal sealed class Terrain : ITerrain
             if (hit.distance - rewind >= best || hit.distance < 0 || Vector2.Dot(hit.normal, direction) > -.001f) continue;
             var other = hit.collider;
             if (!other || other == source || (ownBody && other.attachedRigidbody == ownBody) ||
-                Physics2D.GetIgnoreCollision(source, other) ||
+                Ignored(other) ||
                 Physics2D.GetIgnoreLayerCollision(source.gameObject.layer, other.gameObject.layer)) continue;
             first = hit;
             best = hit.distance - rewind;
@@ -121,6 +140,8 @@ internal sealed class Terrain : ITerrain
         float elapsed = float.IsPositiveInfinity(best) ? float.PositiveInfinity :
             (1 + Mathf.FloorToInt(Mathf.Max(0, best + tolerance) / stride)) * step;
         float projected = elapsed * speed;
+        if (waterTag != null && Splash(origin, direction, Mathf.Min(range, best), stride, step, out contact))
+            return true;
         bool roofOnContact = false;
         if (direction.y > 0 && FindCeilingMessage(origin, direction, Mathf.Min(range, projected + .001f), stride, step, out contact))
         {
@@ -207,7 +228,7 @@ internal sealed class Terrain : ITerrain
             float distance = (ticks+1) * stride;
             if (distance > range) continue;
             var other = h.collider;
-            if (!other || other == source || other == previousCollider || Physics2D.GetIgnoreCollision(source, other) ||
+            if (!other || other == source || other == previousCollider || Ignored(other) ||
                 Physics2D.GetIgnoreLayerCollision(source.gameObject.layer, other.gameObject.layer)) continue;
             var near = origin + direction * (ticks * stride);
             for (int k = 0; k < 4; ++k)
@@ -228,10 +249,46 @@ internal sealed class Terrain : ITerrain
         return false;
     }
 
+    // The player's Control FSM has a separate SPLASH terminal on layer 25.
+    private bool Splash(Vector2 start, Vector2 direction, float distance, float stride, float step, out Contact contact)
+    {
+        contact = default;
+        var water = new ContactFilter2D { useTriggers = true };
+        water.SetLayerMask(1 << 25);
+        // Both the centre box and the tip can enter water. Enclose the blade
+        // in its current orientation, mirroring the sprite for leftward shots.
+        // This preserves the support point against horizontal water surfaces.
+        Vector2 min = -half, max = half;
+        Vector2 up = direction.x > 0 ? new Vector2(-direction.y, direction.x) : new Vector2(direction.y, -direction.x);
+        if (blade != null && !Physics2D.GetIgnoreLayerCollision(bladeLayer, 25))
+        {
+            foreach (var point in blade)
+            {
+                var corner = direction * point.x + up * point.y;
+                min = Vector2.Min(min, corner);
+                max = Vector2.Max(max, corner);
+            }
+        }
+        int count = scene.BoxCast(start + (min + max) * .5f, max - min, 0, direction, distance, water, triggers);
+        for (int i = 0; i < count; i++)
+        {
+            var trigger = triggers[i].collider;
+            if (!trigger || !trigger.isTrigger || Ignored(trigger) ||
+                (Physics2D.GetIgnoreLayerCollision(source.gameObject.layer, trigger.gameObject.layer) &&
+                 Physics2D.GetIgnoreLayerCollision(bladeLayer, trigger.gameObject.layer)) ||
+                (!string.IsNullOrEmpty(waterTag) && !trigger.CompareTag(waterTag))) continue;
+            float d = Mathf.Min(distance, Mathf.Max(1, Mathf.CeilToInt(triggers[i].distance / stride)) * stride);
+            contact = new Contact((start + d * direction).Core(), triggers[i].distance,
+                step * Mathf.Max(1, d / stride), Side.None, terminal: true);
+            return true;
+        }
+        return false;
+    }
+
     private bool IsCeiling(Collider2D col)
     {
         if (!col || !col.isTrigger || !col.TryGetComponent<SendEnemyMessageTrigger>(out var trigger) ||
-            trigger.eventName != "ROOF" || !trigger.isActiveAndEnabled || Physics2D.GetIgnoreCollision(source, col)) return false;
+            trigger.eventName != "ROOF" || !trigger.isActiveAndEnabled || Ignored(col)) return false;
         int own = source.gameObject.layer, other = col.gameObject.layer;
         if (((col.excludeLayers.value & (1 << own)) | (source.excludeLayers.value & (1 << other))) != 0) return false;
         return !Physics2D.GetIgnoreLayerCollision(own, other) || (col.includeLayers.value & (1 << own)) != 0 ||
@@ -296,7 +353,7 @@ internal sealed class Terrain : ITerrain
                 (second.distance-first.distance)*approach > 1.5f*skin) continue;
             var other = second.collider;
             if (!other || other == first.collider || other == source || (body && body == other.attachedRigidbody) ||
-                Physics2D.GetIgnoreCollision(source, other) ||
+                Ignored(other) ||
                 Physics2D.GetIgnoreLayerCollision(source.gameObject.layer, other.gameObject.layer)) continue;
             var tangent = direction + normal * approach;
             rest = Vector2.Dot(tangent, first.normal) >= -.00001f ? at + tangent * remaining : at;
@@ -345,7 +402,7 @@ internal sealed class Terrain : ITerrain
             var h = hits[i];
             if (Vector2.Dot(h.normal, face) > .98f || Vector2.Dot(h.normal, dir) > -.001f) continue;
             var other = h.collider;
-            if (!other || other == source || Physics2D.GetIgnoreCollision(source, other) ||
+            if (!other || other == source || Ignored(other) ||
                 Physics2D.GetIgnoreLayerCollision(source.gameObject.layer, other.gameObject.layer)) continue;
             Project(h, dir, length + pad, skin, ref rest);
             // Keep both contact clearances when projection onto the second

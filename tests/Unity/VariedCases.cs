@@ -44,6 +44,7 @@ public sealed partial class Lab
         {
             control.SendEvent("TINK " + test.Item1);
             yield return null;
+            Check(plugin.Live[id].Returned && plugin.ReturnedDrawing!.Visible, "Deflection profile " + test.Item1);
             var path = plugin.Live[id].Path;
             var d = path.Points[1] - path.Points[0];
             Check(control.ActiveStateName == test.Item2 && (d.X > 0) == (test.Item2[1]=='R') &&

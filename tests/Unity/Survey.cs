@@ -29,7 +29,18 @@ public sealed partial class Lab
     private static bool ContactAt(Route path, int index) =>
         index < path.Count && (path.Turns[index] != Side.None || index == path.Count-1 && path.Reason == End.Break);
 
-    private IEnumerator Survey()
+    private static void Snapshot(Trial a, Route path)
+    {
+        // A path can bend while leaving a ledge, with no impact event.
+        Check(path.Count >= 2, "No initial path at " + a.Start);
+        a.Frozen.Reset(path.Points[0]);
+        a.Frozen.Reason = path.Reason;
+        for (int k = 1; k < path.Count; ++k)
+            if (path.Turns[k] != Side.None || k == path.Count-1)
+                a.Frozen.Append(path.Points[k], path.Turns[k]);
+    }
+
+    private IEnumerator Survey(ToolItem? cutter = null, Transform? rig = null)
     {
         var plugin = Plugin.Instance ?? throw new Exception("Missing production plugin");
         var cam = GameCameras.SilentInstance.mainCamera;
@@ -37,18 +48,23 @@ public sealed partial class Lab
         var clock = new WaitForFixedUpdate();
         Check(SceneManager.GetActiveScene().name.Contains("Menu"), "Survey requires the title scene");
         Check(Physics2D.GetIgnoreLayerCollision(14,14), "Concurrent samples require ignored projectile contacts");
-        const int sites = 12;
         int seed = 143620;
         string[] args = Environment.GetCommandLineArgs();
         int index = Array.IndexOf(args, "-ct-seed");
         if (index >= 0) seed = int.Parse(args[index+1]);
         var random = new System.Random(seed);
         var terrain = new Terrain();
+        bool aiming = cutter != null;
+        int sites = aiming ? 1 : 12;
         var rooms = ReadRooms();
         Check(rooms.Count == 4, "Room data missing");
         int attempts = 0, scored = 0, closeHits = 0, same = 0, observed = 0, extra = 0;
         foreach (var map in rooms)
+        // The tool's damage trigger can deflect other tools. Test one at a
+        // time to isolate terrain from additional parries and damage events.
+        for (int pass = 0; pass < (aiming ? 12 : 1); ++pass)
         {
+            string[] directions = aiming ? new[] { pass % 2 == 0 ? "DL" : "DR" } : new[] { "UR","UL","DL","DR" };
             var root = new GameObject("CT survey " + map.Key);
             root.transform.position = center;
             foreach (var row in map.Value) AddSurface(root.transform, row);
@@ -56,7 +72,8 @@ public sealed partial class Lab
             bool heavy = map.Key == "coral_23" || map.Key == "coral_27";
             string preset = map.Key == "coral_11" ? "EXTEND BOUNCES" :
                 map.Key == "coral_27" ? "EXTEND BOUNCES SLIGHTLY" : "";
-            var prefab = prefabs.Find(x => x.name == (heavy ? "Conch Projectile Heavy" : "Conch Projectile"));
+            var prefab = aiming ? cutter!.Usage.ThrowPrefab :
+                prefabs.Find(x => x.name == (heavy ? "Conch Projectile Heavy" : "Conch Projectile"));
             var trials = new List<Trial>();
             for (int i=0; i<sites; ++i)
             {
@@ -65,41 +82,61 @@ public sealed partial class Lab
                 {
                     Check(retry < 200, "No free survey site");
                     origin = new Vector2((float)random.NextDouble() * 24 - 12, (float)random.NextDouble() * 13 - 6.5f);
-                    if (!Physics2D.OverlapBox(center + origin, new Vector2(1.7f,1.7f), 0, (1<<8)|(1<<15))) break;
+                    var free = aiming ? new Vector2(5, 2.2f) : new Vector2(1.7f,1.7f);
+                    if (!Physics2D.OverlapBox(center + origin, free, 0, (1<<8)|(1<<15))) break;
                 }
-                foreach (string direction in new[] { "UR","UL","DL","DR" })
+                foreach (string direction in directions)
                 {
-                    var shot = Instantiate(prefab, (Vector3)(center + origin), Quaternion.identity, root.transform);
-                    trials.Add(new Trial
+                    var trial = new Trial { Launch = direction, State = direction, Start = origin };
+                    int sign = direction == "DR" ? 1 : -1;
+                    if (aiming)
                     {
-                        Shot = shot, Body = shot.GetComponent<Rigidbody2D>(),
-                        Control = PlayMakerFSM.FindFsmOnGameObject(shot, "Control"),
-                        Launch = direction, State = direction, Start = origin
-                    });
+                        rig!.position = (Vector3)(center + origin - new Vector2(sign * 1.1f, .35f));
+                        rig.localScale = new Vector3(-sign, 1, 1);
+                        Check(plugin.Aim.PredictFrom(cutter!, rig, sign > 0, false, cam, plugin.Settings), "Aim survey");
+                        Snapshot(trial, plugin.Aim.Path);
+                        for (int k = 1; k < plugin.Aim.Path.Count; ++k)
+                        {
+                            var leg = plugin.Aim.Path.Points[k].Unity() - center;
+                            trial.PriorTurns += $" {plugin.Aim.Path.Turns[k]}={leg.ToString("F5")}";
+                        }
+                        Check(Vector2.Distance(trial.Frozen.Points[0].Unity(), center + origin) < .001f, "Survey origin");
+                    }
+                    var shot = Instantiate(prefab, (Vector3)(center + origin), Quaternion.identity, root.transform);
+                    if (aiming) shot.transform.localScale = new Vector3(sign, 1, 1);
+                    trial.Shot = shot;
+                    trial.Body = shot.GetComponent<Rigidbody2D>();
+                    trial.Control = PlayMakerFSM.FindFsmOnGameObject(shot, "Control");
+                    trials.Add(trial);
                 }
             }
-            // Keep the cost of instantiating the population out of the launch frame.
-            yield return null;
-            yield return null;
-            yield return null;
+            if (aiming)
+            {
+                // The tool starts automatically. Do not force the state or the velocity.
+                for (int frame = 0; frame < 60 && plugin.Live.Count != trials.Count; ++frame) yield return null;
+                Check(plugin.Live.Count == trials.Count, "Missing tool launches");
+            }
+            else
+            {
+                // Keep the cost of instantiating the population out of the launch frame.
+                yield return null;
+                yield return null;
+                yield return null;
+            }
             Write($"TIMING {map.Key} dt={Time.deltaTime:F6} smooth={Time.smoothDeltaTime:F6} phase={Time.timeAsDouble-Time.fixedTimeAsDouble:F6}");
             foreach (var a in trials)
             {
-                if (preset.Length != 0) a.Control.SendEvent(preset);
-                a.Control.SendEvent(a.Launch);
+                if (!aiming)
+                {
+                    if (preset.Length != 0) a.Control.SendEvent(preset);
+                    a.Control.SendEvent(a.Launch);
+                }
+                else Check(a.Control.ActiveStateName == a.Launch, "Unexpected tool launch state");
                 a.PreviousPosition = a.Body.position;
                 a.Minimum = a.Control.FsmVariables.FindFsmInt("Bounce Min").Value;
                 a.Track = plugin.Live[a.Shot.GetComponent<ConchProjectileCollision>().GetInstanceID()];
                 a.Track.Predict(terrain, plugin.Settings, cam);
-                var path = a.Track.Path;
-                // A drawn path can also bend when sliding off a short edge,
-                // without a state transition. Score only expected impact events.
-                a.Frozen.Reset(path.Points[0]);
-                a.Frozen.Reason = path.Reason;
-                for (int k = 1; k < path.Count; ++k)
-                    if (path.Turns[k] != Side.None || k == path.Count-1)
-                        a.Frozen.Append(path.Points[k], path.Turns[k]);
-                Check(path.Count >= 2, "No initial path at " + a.Start);
+                if (!aiming) Snapshot(a, a.Track.Path);
             }
             int count = 0, local = 0, remote = 0, finished = 0, clean = 0, over = 0;
             for (int tick = 1; tick <= 155 && finished < trials.Count; ++tick)
@@ -206,9 +243,12 @@ public sealed partial class Lab
             attempts += finished; scored += clean; closeHits += local; same += remote; observed += count; extra += over;
             Destroy(root);
             yield return null;
-            Check(plugin.Live.Count == 0 && !plugin.Drawing!.Visible, "Stale survey objects");
+            Check(plugin.Live.Count == 0 && plugin.Drawing?.Visible != true && plugin.ToolDrawing?.Visible != true &&
+                plugin.ReturnedDrawing?.Visible != true, "Stale survey objects");
         }
-        Write($"SURVEY total seed={seed} shots={attempts} exact={scored} contacts={observed} frozen={same} live={closeHits} excess={extra}");
-        Check(observed > 80, "Insufficient contacts");
+        string group = aiming ? "AIM rooms" : "SURVEY total";
+        Write($"{group} seed={seed} shots={attempts} exact={scored} contacts={observed} frozen={same} live={closeHits} excess={extra}");
+        Check(observed > (aiming ? 40 : 80), "Insufficient contacts");
+        Check(closeHits >= .95f * observed && same >= .90f * observed, "Contact accuracy regression");
     }
 }

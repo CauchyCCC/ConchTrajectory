@@ -25,6 +25,11 @@ public sealed partial class Lab
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Array.Empty<Key>()));
                 InputSystem.Update();
             }
+            Press(Key.F7);
+            Check(plugin.Settings.AimEnabled.Value && plugin.Settings.Enabled.Value &&
+                File.ReadAllText(file).Contains("AimEnabled = true"), "F7 aim only, saved");
+            Press(Key.F7);
+            Check(!plugin.Settings.AimEnabled.Value && plugin.Settings.Enabled.Value, "F7 off");
             Press(Key.F8);
             Check(!plugin.Settings.Enabled.Value && File.ReadAllText(file).Contains("Enabled = false"), "F8 off");
             Press(Key.F8);
@@ -33,9 +38,9 @@ public sealed partial class Lab
                 .Replace("Color = #85FFE1", "Color = #FF7755").Replace("Opacity = 0.68", "Opacity = 0.43");
             File.WriteAllText(file, custom);
             Press(Key.F9);
-            Check(Math.Abs(plugin.Settings.Width.Value - .121f) < .0001f && plugin.Settings.Tint.r > .99f &&
-                Math.Abs(plugin.Settings.Tint.a - .43f) < .0001f, "F9 config reload");
-            Write($"HOTKEY F8=off/on persisted=True F9=live reload width={plugin.Settings.Width.Value} tint={plugin.Settings.Tint}");
+            Check(Math.Abs(plugin.Settings.Original.Width.Value - .121f) < .0001f && plugin.Settings.Original.Tint.r > .99f &&
+                Math.Abs(plugin.Settings.Original.Tint.a - .43f) < .0001f, "F9 config reload");
+            Write($"HOTKEY F7=aim only F8=off/on persisted=True F9=live reload width={plugin.Settings.Original.Width.Value} tint={plugin.Settings.Original.Tint}");
         }
         finally
         {

@@ -1,4 +1,4 @@
-using System;
+using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,9 +7,10 @@ namespace ConchTrajectory;
 internal sealed partial class SettingsMenu
 {
     private int capturing = -1, pressedButton = -1;
-    private float started, buttonTime;
+    private float started;
+    private ButtonGesture record;
     private object? device;
-    private bool ready, holdShown;
+    private bool ready, held;
     internal bool Capturing => capturing >= 0;
 
     private string KeyName(Key key) => key == Key.None ? L("未绑定", "Off") : key.ToString();
@@ -26,17 +27,35 @@ internal sealed partial class SettingsMenu
             10 => L("十字键上", "D-pad Up"), 11 => L("十字键右", "D-pad Right"),
             12 => L("十字键下", "D-pad Down"), _ => L("十字键左", "D-pad Left")
         };
-        return (Pad.Long(binding) ? L("长按 ", "Hold ") : L("短按 ", "Tap ")) + button;
+        string gesture = Pad.Kind(binding) switch
+        {
+            Gesture.Hold => L("长按 ", "Hold "),
+            Gesture.Double => L("双击 ", "Double tap "),
+            _ => L("单击 ", "Tap ")
+        };
+        return gesture + button;
+    }
+
+    private ConfigEntry<Key> KeyEntry(int index) => index == 0 ? Settings.AimKey :
+        index == 1 ? Settings.ToggleKey : Settings.ReloadKey;
+    private ConfigEntry<PadBinding> PadEntry(int index) => index == 3 ? Settings.AimPad :
+        index == 4 ? Settings.TogglePad : Settings.ReloadPad;
+
+    private bool Conflicts(int index, PadBinding binding)
+    {
+        if (binding == PadBinding.None) return false;
+        for (int i = 3; i < 6; i++)
+            if (i != index && PadEntry(i).Value == binding) return true;
+        return false;
     }
 
     private void CyclePad(int index, int direction)
     {
-        var target = index == 2 ? Settings.TogglePad : Settings.ReloadPad;
-        var other = index == 2 ? Settings.ReloadPad : Settings.TogglePad;
-        int value = (int)target.Value;
+        var target = PadEntry(index);
+        int value = Pad.Order(target.Value);
         do { value = (value + Pad.Count + direction) % Pad.Count; }
-        while (value != 0 && value == (int)other.Value);
-        target.Value = (PadBinding)value;
+        while (Conflicts(index, Pad.At(value)));
+        target.Value = Pad.At(value);
     }
 
     private void StartCapture(int index)
@@ -47,7 +66,8 @@ internal sealed partial class SettingsMenu
         pressedButton = -1;
         device = null;
         ready = false;
-        holdShown = false;
+        held = false;
+        record = default;
         started = Time.unscaledTime;
         Render();
     }
@@ -79,7 +99,7 @@ internal sealed partial class SettingsMenu
             return;
         }
         string conflict = L("与另一项快捷键重复，保留原设置", "Already assigned. Shortcut unchanged.");
-        if (capturing < 2)
+        if (capturing < 3)
         {
             if (keyboard == null) return;
             foreach (var k in keyboard.allKeys)
@@ -88,10 +108,10 @@ internal sealed partial class SettingsMenu
                 // stay open even if the player takes a moment to choose a key.
                 if (k?.wasPressedThisFrame != true) continue;
                 Key value = k.keyCode == Key.Backspace || k.keyCode == Key.Delete ? Key.None : k.keyCode;
-                var target = capturing == 0 ? Settings.ToggleKey : Settings.ReloadKey;
-                var other = capturing == 0 ? Settings.ReloadKey : Settings.ToggleKey;
-                if (value != Key.None && other.Value == value) { StopCapture(conflict); return; }
-                target.Value = value;
+                if (value != Key.None)
+                    for (int i = 0; i < 3; ++i)
+                        if (i != capturing && KeyEntry(i).Value == value) { StopCapture(conflict); return; }
+                KeyEntry(capturing).Value = value;
                 StopCapture(L("已保存", "Saved"));
                 return;
             }
@@ -101,27 +121,29 @@ internal sealed partial class SettingsMenu
         if (pressedButton == -1)
         {
             pressedButton = Pad.FirstDown(pad);
+            if (pressedButton == -1) return;
             device = pad;
-            buttonTime = now;
-            return;
+            record.Poll(false, now, true, true);
         }
         if (!ReferenceEquals(pad, device)) { StopCapture(L("手柄已断开", "Gamepad disconnected.")); return; }
-        // Finish after release, even on a hold. Otherwise a held D-pad can move
-        // the focus or immediately edit the newly recorded binding.
-        if (Pad.Down(pad, pressedButton))
+        // Use the gameplay recogniser while recording too. Always wait for release
+        // so a held D-pad cannot change the row after the recording completes.
+        bool down = Pad.Down(pad, pressedButton);
+        var gesture = record.Poll(down, now, true, true);
+        if (gesture == Gesture.Hold)
         {
-            if (!holdShown && now - buttonTime >= Pad.HoldSeconds)
-            {
-                rows[capturing].Value!.text = PadName(Pad.Binding(pressedButton, true)) + "\n";
-                holdShown = true;
-            }
-            return;
+            rows[capturing].Value!.text = PadName(Pad.Binding(pressedButton, Gesture.Hold)) + "\n";
+            held = true;
         }
-        var binding = Pad.Binding(pressedButton, now - buttonTime >= Pad.HoldSeconds);
-        var entry = capturing == 2 ? Settings.TogglePad : Settings.ReloadPad;
-        var sibling = capturing == 2 ? Settings.ReloadPad : Settings.TogglePad;
-        if (binding == sibling.Value) { StopCapture(conflict); return; }
-        entry.Value = binding;
+        if (held)
+        {
+            if (down) return;
+            gesture = Gesture.Hold;
+        }
+        if (!gesture.HasValue) return;
+        var binding = Pad.Binding(pressedButton, gesture.Value);
+        if (Conflicts(capturing, binding)) { StopCapture(conflict); return; }
+        PadEntry(capturing).Value = binding;
         StopCapture(L("已保存。游戏原有按键仍有效。", "Saved. Original game actions still apply."));
     }
 }

@@ -11,14 +11,15 @@ using UnityEngine.SceneManagement;
 
 namespace ConchTrajectory;
 
-[BepInPlugin(Id, "ConchTrajectory", "1.1.0")]
+[BepInPlugin(Id, "ConchTrajectory", "1.2.0")]
 public sealed class Plugin : BaseUnityPlugin
 {
     public const string Id = "local.silksong.conchtrajectory";
     internal static Plugin? Instance { get; private set; }
     internal readonly Dictionary<int, Projectile> Live = new();
     internal Options Settings { get; private set; } = null!;
-    internal Overlay? Drawing { get; private set; }
+    internal Overlay? Drawing, ReturnedDrawing, ToolDrawing;
+    internal readonly CutterAim Aim = new();
     private readonly Stack<Projectile> pool = new();
     private readonly List<int> expired = new();
     private readonly Terrain terrain = new();
@@ -110,7 +111,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (Live.Count == 0)
         {
             terrain.Release();
-            Drawing?.Hide();
+            HideOverlays();
         }
         if (Settings.LogEvents.Value) Logger.LogInfo($"Release {id}");
     }
@@ -123,7 +124,9 @@ public sealed class Plugin : BaseUnityPlugin
     private void OnConfiguration(object sender, EventArgs args)
     {
         foreach (var pair in Live) pair.Value.Dirty = true;
-        if (!Settings.Enabled.Value) Drawing?.Hide();
+        Aim.Invalidate();
+        if (!Settings.Enabled.Value) { Drawing?.Hide(); ReturnedDrawing?.Hide(); }
+        if (!Settings.AimEnabled.Value) ToolDrawing?.Hide();
     }
 
     private bool Pressed(Key key)
@@ -178,8 +181,13 @@ public sealed class Plugin : BaseUnityPlugin
     {
         try
         {
-            var action = pad.Poll(gamepad, now, Settings.TogglePad.Value, Settings.ReloadPad.Value);
-            if (action == Command.Toggle || Pressed(Settings.ToggleKey.Value))
+            var action = pad.Poll(gamepad, now, Settings.TogglePad.Value, Settings.ReloadPad.Value, Settings.AimPad.Value);
+            if (action == Command.Aim || Pressed(Settings.AimKey.Value))
+            {
+                Settings.AimEnabled.Value = !Settings.AimEnabled.Value;
+                Logger.LogInfo($"Conchcutter aim enabled={Settings.AimEnabled.Value}");
+            }
+            else if (action == Command.Toggle || Pressed(Settings.ToggleKey.Value))
             {
                 Settings.Enabled.Value = !Settings.Enabled.Value;
                 Logger.LogInfo($"Trajectories enabled={Settings.Enabled.Value}");
@@ -194,19 +202,42 @@ public sealed class Plugin : BaseUnityPlugin
         catch (Exception ex) { Warn(ex); }
     }
 
+    private void HideOverlays()
+    {
+        Drawing?.Hide();
+        ReturnedDrawing?.Hide();
+        ToolDrawing?.Hide();
+    }
+
+    private static Overlay Batch(ref Overlay? current, StrokeStyle style)
+    {
+        if (current != null) return current;
+        current = new Overlay(style);
+        current.Begin();
+        return current;
+    }
+
     private void LateUpdate()
     {
         UpdateControls();
-        if (Live.Count == 0) return;
+        if (Instance == null || (Live.Count == 0 && !Settings.AimEnabled.Value)) return;
         try
         {
             var cameras = GameCameras.SilentInstance;
             var camera = cameras ? cameras.mainCamera : Camera.main;
-            bool draw = Settings.Enabled.Value && Time.unscaledTime >= retryAt;
-            if (draw)
+            bool draw = Time.unscaledTime >= retryAt;
+            bool tool = draw && Settings.AimEnabled.Value && Time.timeScale > 0 && Menu?.Open != true;
+            Drawing?.Begin();
+            ReturnedDrawing?.Begin();
+            ToolDrawing?.Begin();
+            if (tool && camera)
             {
-                Drawing ??= new Overlay(Settings);
-                Drawing.Begin();
+                try
+                {
+                    if (Aim.Predict(camera!, Settings))
+                        Aim.Draw(Batch(ref ToolDrawing, Settings.Cutter));
+                }
+                catch (Exception ex) { Aim.Reset(); Warn(ex); }
             }
             expired.Clear();
             foreach (var pair in Live)
@@ -221,19 +252,22 @@ public sealed class Plugin : BaseUnityPlugin
                     }
                     if (item.Report && Settings.LogEvents.Value) Logger.LogInfo(item.Describe());
                     item.Report = false;
-                    if (!draw) continue;
+                    if (item.IsCutter ? !tool : !draw || !Settings.Enabled.Value) continue;
                     item.Predict(terrain, Settings, camera);
-                    item.Draw(Drawing!);
+                    var batch = item.IsCutter ? Batch(ref ToolDrawing, Settings.Cutter) :
+                        item.Returned ? Batch(ref ReturnedDrawing, Settings.Returned) : Batch(ref Drawing, Settings.Original);
+                    item.Draw(batch);
                 }
                 catch (Exception ex) { expired.Add(pair.Key); Warn(ex); }
             }
             foreach (int id in expired) Remove(id);
-            if (draw) Drawing!.Submit(camera);
-            else Drawing?.Hide();
+            Drawing?.Submit(camera);
+            ReturnedDrawing?.Submit(camera);
+            ToolDrawing?.Submit(camera);
         }
         catch (Exception ex)
         {
-            Drawing?.Hide();
+            HideOverlays();
             retryAt = Time.unscaledTime + 2f;
             Warn(ex);
         }
@@ -245,7 +279,9 @@ public sealed class Plugin : BaseUnityPlugin
         foreach (var pair in Live)
             if (!pair.Value.Source || pair.Value.Source.gameObject.scene == scene) expired.Add(pair.Key);
         foreach (int id in expired) Remove(id);
-        if (expired.Count > 0) Drawing?.Hide();
+        Aim.Reset();
+        ToolDrawing?.Hide();
+        if (expired.Count > 0) HideOverlays();
     }
 
     private void OnSceneChange(Scene oldScene, Scene newScene)
@@ -255,14 +291,17 @@ public sealed class Plugin : BaseUnityPlugin
         foreach (var pair in Live)
             if (pair.Value.LaunchScene == oldScene.handle) expired.Add(pair.Key);
         foreach (int id in expired) Remove(id);
-        if (expired.Count > 0) Drawing?.Hide();
+        pad.Reset();
+        Aim.Reset();
+        HideOverlays();
     }
 
     private void OnDisable()
     {
         Menu?.Dispose(); Menu = null;
         pad.Reset();
-        Drawing?.Hide();
+        Aim.Reset();
+        HideOverlays();
     }
 
     private void OnDestroy()
@@ -273,6 +312,8 @@ public sealed class Plugin : BaseUnityPlugin
         Instance = null;
         harmony.UnpatchSelf();
         Drawing?.Dispose();
+        ReturnedDrawing?.Dispose();
+        ToolDrawing?.Dispose();
         Live.Clear(); pool.Clear();
     }
 }

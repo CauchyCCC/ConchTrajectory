@@ -4,18 +4,23 @@ using Control = InControl.InputControlType;
 
 namespace ConchTrajectory;
 
-// Adjacent tap/hold pairs share one physical button. Names are also the config values.
+// Keep the original 1.1 enum values for manually edited numeric bindings.
 internal enum PadBinding
 {
     None, L3, HoldL3, R3, HoldR3, LB, HoldLB, RB, HoldRB, LT, HoldLT, RT, HoldRT,
     South, HoldSouth, East, HoldEast, West, HoldWest, North, HoldNorth,
-    DPadUp, HoldDPadUp, DPadRight, HoldDPadRight, DPadDown, HoldDPadDown, DPadLeft, HoldDPadLeft
+    DPadUp, HoldDPadUp, DPadRight, HoldDPadRight, DPadDown, HoldDPadDown, DPadLeft, HoldDPadLeft,
+    DoubleL3, DoubleR3, DoubleLB, DoubleRB, DoubleLT, DoubleRT, DoubleSouth, DoubleEast,
+    DoubleWest, DoubleNorth, DoubleDPadUp, DoubleDPadRight, DoubleDPadDown, DoubleDPadLeft
 }
+
+internal enum Gesture { Tap, Double, Hold }
 
 internal static class Pad
 {
-    internal const float HoldSeconds = .65f;
-    internal const int Count = (int)PadBinding.HoldDPadLeft + 1;
+    internal const float HoldSeconds = .65f, DoubleSeconds = .28f;
+    internal const int ButtonCount = 14;
+    internal const int Count = 1 + ButtonCount * 3;
     private static readonly Control[] controls =
     {
         Control.LeftStickButton, Control.RightStickButton, Control.LeftBumper, Control.RightBumper,
@@ -23,9 +28,17 @@ internal static class Pad
         Control.Action4, Control.DPadUp, Control.DPadRight, Control.DPadDown, Control.DPadLeft
     };
 
-    internal static int Index(PadBinding b) => b > PadBinding.None && (int)b < Count ? ((int)b - 1) / 2 : -1;
-    internal static bool Long(PadBinding b) => ((int)b & 1) == 0 && b != PadBinding.None;
-    internal static PadBinding Binding(int index, bool hold) => (PadBinding)(2 * index + (hold ? 2 : 1));
+    internal static int Index(PadBinding b) => (int)b <= 0 || (int)b >= Count ? -1 :
+        b >= PadBinding.DoubleL3 ? b - PadBinding.DoubleL3 : ((int)b - 1) / 2;
+    internal static Gesture Kind(PadBinding b) => b >= PadBinding.DoubleL3 ? Gesture.Double :
+        ((int)b & 1) == 0 && b != PadBinding.None ? Gesture.Hold : Gesture.Tap;
+    internal static PadBinding Binding(int index, Gesture kind) => kind == Gesture.Double
+        ? PadBinding.DoubleL3 + index : (PadBinding)(2 * index + (kind == Gesture.Hold ? 2 : 1));
+
+    // Present tap / double tap / hold together for each button in the menu.
+    internal static int Order(PadBinding b) => Index(b) < 0 ? 0 : 1 + 3 * Index(b) + (int)Kind(b);
+    internal static PadBinding At(int index) => index == 0 ? PadBinding.None :
+        Binding((index - 1) / 3, (Gesture)((index - 1) % 3));
 
     // Prefer the same device as the game's menu, including Steam Input. InControl may
     // activate its wrapper one frame after Unity reports a button. Keep one identity
@@ -69,48 +82,89 @@ internal static class Pad
     }
 }
 
-internal enum Command { None, Toggle, Reload }
+internal enum Command { None, Toggle, Reload, Aim }
+
+// One state machine per physical button. A pending tap is consumed by the
+// second press or by a hold. Disconnects and modal menus discard pending taps.
+internal struct ButtonGesture
+{
+    private float start, deadline;
+    private bool armed, wasDown, fired, pending, second;
+
+    internal Gesture? Poll(bool down, float now, bool allowDouble, bool allowHold)
+    {
+        if (!armed) { armed = !down; return null; }
+        bool due = pending && now >= deadline;
+        if (due) pending = false;
+        if (down && !wasDown)
+        {
+            start = now;
+            fired = false;
+            second = pending;
+            pending = false;
+        }
+        bool release = !down && wasDown;
+        wasDown = down;
+        if (!fired && (down || release))
+        {
+            if (allowHold && now - start >= Pad.HoldSeconds)
+            {
+                fired = true;
+                return Gesture.Hold;
+            }
+            if (release || (!allowDouble && !allowHold))
+            {
+                fired = true;
+                if (second) return Gesture.Double;
+                if (!allowDouble) return Gesture.Tap;
+                pending = true;
+                deadline = now + Pad.DoubleSeconds;
+            }
+        }
+        return due ? Gesture.Tap : (Gesture?)null;
+    }
+}
 
 internal sealed class PadShortcuts
 {
     private object? current;
-    private PadBinding toggle, reload;
-    private Button a, b;
+    private PadBinding toggle, reload, aim;
+    private readonly ButtonGesture[] buttons = new ButtonGesture[Pad.ButtonCount];
 
-    // Arm on neutral, so reconnecting, tabbing back or leaving the menu with a button
-    // held cannot be interpreted as a fresh shortcut. Resolve paired taps on release.
-    private struct Button
+    internal void Reset()
     {
-        private float start;
-        private bool armed, wasDown, fired;
-
-        internal bool Poll(bool down, float now, bool longPress, bool paired)
-        {
-            if (!armed) { armed = !down; return false; }
-            if (down && !wasDown) { start = now; fired = false; }
-            bool release = !down && wasDown;
-            wasDown = down;
-            if (fired || (!down && !release)) return false;
-            bool held = now - start >= Pad.HoldSeconds;
-            fired = longPress ? held : !paired || (release && !held);
-            return fired;
-        }
+        if (current == null) return;
+        current = null;
+        System.Array.Clear(buttons, 0, buttons.Length);
     }
 
-    internal void Reset() { current = null; a = b = default; }
-
-    internal Command Poll(object? device, float now, PadBinding first, PadBinding second)
+    internal Command Poll(object? device, float now, PadBinding first, PadBinding second, PadBinding third)
     {
         if (device == null) { Reset(); return Command.None; }
-        if (!ReferenceEquals(device, current) || first != toggle || second != reload)
+        if (!ReferenceEquals(device, current) || first != toggle || second != reload || third != aim)
         {
             Reset();
-            current = device; toggle = first; reload = second;
+            current = device; toggle = first; reload = second; aim = third;
         }
-        int i = Pad.Index(first), j = Pad.Index(second);
-        bool paired = i == j && first != second;
-        bool fireA = a.Poll(Pad.Down(device, i), now, Pad.Long(first), paired);
-        bool fireB = b.Poll(Pad.Down(device, j), now, Pad.Long(second), paired);
-        return fireA ? Command.Toggle : fireB ? Command.Reload : Command.None;
+        var i = Pad.Index(first);
+        var j = Pad.Index(second);
+        var k = Pad.Index(third);
+        Command a = Read(i, now);
+        Command b = j == i ? Command.None : Read(j, now);
+        Command c = k == i || k == j ? Command.None : Read(k, now);
+        return a != Command.None ? a : b != Command.None ? b : c;
+    }
+
+    private bool Uses(PadBinding value) => value == aim || value == toggle || value == reload;
+
+    private Command Read(int index, float now)
+    {
+        if (index < 0) return Command.None;
+        var result = buttons[index].Poll(Pad.Down(current, index), now,
+            Uses(Pad.Binding(index, Gesture.Double)), Uses(Pad.Binding(index, Gesture.Hold)));
+        if (!result.HasValue) return Command.None;
+        var action = Pad.Binding(index, result.Value);
+        return action == toggle ? Command.Toggle : action == reload ? Command.Reload :
+            action == aim ? Command.Aim : Command.None;
     }
 }

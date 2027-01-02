@@ -29,6 +29,7 @@ internal sealed partial class SettingsMenu : IDisposable
     private Text title = null!, hint = null!;
     private TrailSample sample = null!;
     private readonly MenuRow[] rows = new MenuRow[10];
+    private readonly TrailSample[] swatches = new TrailSample[3];
     private InputHandler? pauseGuard;
     private int selected, ignoreFrame = -1;
     private bool chinese;
@@ -200,7 +201,7 @@ internal sealed partial class SettingsMenu : IDisposable
             flourish = MenuArt.Clone(native.topFleur, panel);
         sample = MenuArt.Rect(panel, "Preview", 0, 354, 1120, 156).gameObject.AddComponent<TrailSample>();
         sample.raycastTarget = false;
-        sample.Settings = Settings;
+        sample.Settings = Settings.Original;
         for (int i = 0; i < rows.Length; i++)
         {
             var row = rows[i] = MenuRow.Create(panel, this, i, 0, caption ? caption!.font : source.font);
@@ -211,6 +212,16 @@ internal sealed partial class SettingsMenu : IDisposable
                 row.Value!.font = value!.font;
                 row.Value.resizeTextMaxSize = row.Value.fontSize = value.fontSize;
             }
+        }
+        for (int i = 0; i < swatches.Length; i++)
+        {
+            var row = rows[StyleIndex(i)];
+            var swatch = swatches[i] = MenuArt.Rect(row.transform, "Sample", 419, 0, 900, 160)
+                .gameObject.AddComponent<TrailSample>();
+            swatch.rectTransform.localScale = Vector3.one * .49f;
+            swatch.Compact = true;
+            swatch.raycastTarget = false;
+            swatch.Settings = Style(i);
         }
         hint = MenuArt.Label(panel, value ? value!.font : source.font, 0, -688, 1510, 35);
         hint.color = new Color(.85f,.85f,.85f);
@@ -243,7 +254,7 @@ internal sealed partial class SettingsMenu : IDisposable
             MenuArt.Animate(flourish, true);
             container.alpha = 0;
             container.blocksRaycasts = container.interactable = false;
-            PageTo(Page.Appearance, 0);
+            PageTo(Page.Home, 0);
         }
         catch
         {
@@ -306,12 +317,13 @@ internal sealed partial class SettingsMenu : IDisposable
         if (!active) return;
         if (Capturing)
         {
-            if (capturing < 2 && Pad.FirstDown(Pad.Current) >= 0) StopCapture(null);
+            if (capturing < 3 && Pad.FirstDown(Pad.Current) >= 0) StopCapture(null);
             return;
         }
         if (ui.uiAudioPlayer) ui.uiAudioPlayer.PlayCancel();
-        if (page == Page.Appearance) Close(true);
-        else PageTo(Page.Appearance, page == Page.Color ? 1 : 7);
+        if (page == Page.Home) Close(true);
+        else if (page == Page.Color) PageTo(Page.Appearance, 0);
+        else PageTo(Page.Home, page == Page.Controls ? 5 : StyleIndex(profile));
     }
 
     public void Dispose()

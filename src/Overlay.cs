@@ -20,7 +20,7 @@ internal sealed class Overlay : IDisposable
     private readonly GameObject root;
     private readonly MeshRenderer renderer;
     private readonly Mesh mesh;
-    private readonly Options options;
+    private readonly StrokeStyle options;
     private float width, dash, gap;
     private Color32 tint;
     private string? lastColor;
@@ -31,7 +31,7 @@ internal sealed class Overlay : IDisposable
     internal MeshRenderer Renderer => renderer;
     internal bool Visible => renderer.enabled;
 
-    internal Overlay(Options options)
+    internal Overlay(StrokeStyle options)
     {
         this.options = options;
         Shader shader = Shader.Find("Sprites/Default");
